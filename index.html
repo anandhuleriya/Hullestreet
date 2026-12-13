@@ -1,0 +1,780 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HULLE — Originals & Creator Affiliate Marketplace</title>
+  <meta name="theme-color" content="#0f1115" />
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="apple-touch-icon" href="icon-192.png" />
+  <link rel="stylesheet" href="style.css?v=6" />
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    .hulle-top-primary-bar {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      flex-wrap: wrap;
+      margin: 12px 0 8px;
+    }
+    .hulle-main-pill {
+      padding: 9px 16px;
+      border-radius: 999px;
+      border: 1px solid rgba(255,255,255,0.16);
+      background: #171a21;
+      color: #f3f4f6;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .hulle-main-pill.active {
+      background: #f59e0b;
+      color: #111111;
+      border-color: #f59e0b;
+    }
+    .hulle-cat-drawer {
+      background: #14171f;
+      border: 1px solid rgba(255,255,255,0.12);
+      border-radius: 14px;
+      padding: 12px;
+      margin: 10px 0 14px;
+    }
+    .hulle-cat-hscroll {
+      display: flex;
+      flex-direction: row;
+      gap: 8px;
+      overflow-x: auto;
+      padding-bottom: 4px;
+      scrollbar-width: thin;
+      justify-content: flex-start;
+    }
+    .hulle-cat-chip {
+      flex: 0 0 auto;
+      padding: 7px 14px;
+      border-radius: 999px;
+      border: 1px solid rgba(255,255,255,0.14);
+      background: #1e222d;
+      color: #e5e7eb;
+      font-size: 0.88rem;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .hulle-cat-chip.active {
+      background: #f59e0b;
+      color: #111111;
+      border-color: #f59e0b;
+      font-weight: 700;
+    }
+    .hulle-bottom-dock {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 60;
+      background: rgba(15, 17, 21, 0.96);
+      backdrop-filter: blur(10px);
+      border-top: 1px solid rgba(255,255,255,0.12);
+      padding: 8px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .hulle-dock-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .hulle-dock-btn {
+      padding: 8px 14px;
+      border-radius: 10px;
+      border: 1px solid rgba(255,255,255,0.15);
+      background: #1c202a;
+      color: #f9fafb;
+      font-size: 0.88rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .hulle-dock-btn.active {
+      background: #f59e0b;
+      color: #111111;
+      border-color: #f59e0b;
+    }
+    .hulle-corner-account-wrap {
+      position: relative;
+      margin-left: auto;
+    }
+    .hulle-corner-menu {
+      position: absolute;
+      right: 0;
+      bottom: 48px;
+      width: 220px;
+      background: #171a22;
+      border: 1px solid rgba(255,255,255,0.16);
+      border-radius: 12px;
+      padding: 6px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      box-shadow: 0 12px 28px rgba(0,0,0,0.45);
+    }
+    .hulle-corner-menu button {
+      width: 100%;
+      text-align: left;
+      padding: 9px 12px;
+      border-radius: 8px;
+      border: none;
+      background: transparent;
+      color: #f3f4f6;
+      font-size: 0.88rem;
+      cursor: pointer;
+    }
+    .hulle-corner-menu button:hover {
+      background: rgba(245, 158, 11, 0.16);
+      color: #fbbf24;
+    }
+    body {
+      padding-bottom: 72px;
+    }
+
+    /* HULLE Grid Density & Product Detail Modal Styles */
+    .products-grid {
+      display: grid;
+      gap: 12px;
+      align-items: stretch;
+    }
+    .product-card {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      background: #171a22;
+      border: 1px solid rgba(255,255,255,0.12);
+      border-radius: 14px;
+      overflow: hidden;
+      transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+    }
+    .product-card:hover {
+      transform: translateY(-2px);
+      border-color: rgba(245, 158, 11, 0.55);
+      box-shadow: 0 10px 24px rgba(0,0,0,0.32);
+    }
+    .product-card img {
+      width: 100%;
+      aspect-ratio: 4 / 5;
+      object-fit: cover;
+      display: block;
+    }
+    .product-body {
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      flex: 1;
+    }
+    .product-title {
+      font-size: 0.92rem;
+      margin: 0;
+      line-height: 1.3;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+    .product-desc {
+      font-size: 0.78rem;
+      margin: 0;
+      opacity: 0.82;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+    .product-footer {
+      margin-top: auto;
+      padding-top: 6px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    #productDetailBody img {
+      max-width: 100%;
+      border-radius: 10px;
+    }
+    #products { grid-auto-flow: dense; }
+
+    /* Admin Panel & Creator Dashboard Helper Styles */
+    .admin-tabs {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin: 12px 0 16px;
+    }
+    .admin-panel {
+      display: none;
+    }
+    .admin-panel.active {
+      display: block;
+    }
+    .acct-tabs {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .acct-tabs .btn.active {
+      background: #f59e0b;
+      color: #111111;
+      border-color: #f59e0b;
+    }
+  </style>
+</head>
+<body data-role="customer">
+  <header class="site-header">
+    <div class="container header-inner">
+      <a href="#shop" class="brand" id="brandHomeLink">HULLE</a>
+      <div style="display: flex; gap: 8px; align-items: center;">
+        <a href="#trackOrderSection" class="btn btn-small btn-outline">Track / Cancel</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <div id="refBanner" class="ref-banner hidden">
+      Shopping via Creator Referral: <strong id="activeRefText"></strong>
+    </div>
+
+    <section id="bannersSection" class="banners-section hidden"></section>
+
+    <section id="shop" data-role-view="customer">
+      <!-- Top two primary options + All + Grid density switcher -->
+      <div class="hulle-top-primary-bar" id="typeFilters" style="justify-content: space-between;">
+        <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+          <button type="button" class="hulle-main-pill active" data-filter="all">All Products</button>
+          <button type="button" class="hulle-main-pill" data-filter="original">HULLE Originals</button>
+          <button type="button" class="hulle-main-pill" data-filter="affiliate">Creator / Partner Picks</button>
+        </div>
+        <div id="gridColsSwitcher" style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+          <span class="muted" style="font-size:0.8rem;">Ek Line Mein:</span>
+          <button type="button" class="btn btn-small" data-grid-cols="2">2</button>
+          <button type="button" class="btn btn-small" data-grid-cols="3">3</button>
+          <button type="button" class="btn btn-small btn-primary" data-grid-cols="4">4</button>
+        </div>
+      </div>
+
+      <!-- Category panel: visible right below top filters, horizontal left-to-right scroll -->
+      <div id="categoryPanel" class="hulle-cat-drawer">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+          <strong style="font-size:0.9rem;">Categories</strong>
+          <span class="muted" id="selectedCategoryHint" style="font-size:0.8rem;">Showing: All Categories</span>
+        </div>
+        <div id="categoryFilters" class="hulle-cat-hscroll"></div>
+      </div>
+
+      <div id="products" class="products-grid"></div>
+      <p id="emptyState" class="muted hidden">No products found for this filter.</p>
+
+      <!-- Track & Cancel Order Section -->
+      <section id="trackOrderSection" class="card" style="margin-top: 32px;">
+        <h3>Track or Cancel Your Order</h3>
+        <p class="muted"><strong>Order ID yaad hai?</strong> Order ID + Phone Number daal kar track/cancel karein. <strong>Order ID bhool gaye aur account bhi nahi banaya?</strong> Neeche <strong>Name + Mobile Number</strong> se Cancel Request bhejein — Admin verify karke cancel kar dega.</p>
+        <form id="trackOrderForm" class="form-row-grid" style="margin-top: 12px;">
+          <input type="text" name="order_number" placeholder="Order ID (e.g. HUL-123456) *" required />
+          <input type="tel" name="customer_phone" placeholder="Registered Phone Number *" required />
+          <button type="submit" class="btn btn-primary">Check Order</button>
+        </form>
+        <p id="trackOrderMessage" class="message hidden"></p>
+        <div id="trackedOrderResult" class="hidden" style="margin-top: 14px;"></div>
+
+        <div class="card" style="margin-top: 18px; background: var(--surface-2);">
+          <h4 style="margin-top: 0;">Order ID Bhool Gaye? Cancel Request Bhejein (Admin Approval)</h4>
+          <p class="muted" style="font-size: 0.85rem;">Agar account nahi banaya tha aur Order ID bhool gaye hain, toh apna <strong>Naam</strong> aur <strong>Mobile Number</strong> bhejein. Koi direct cancel nahi kar payega — <strong>Admin</strong> order verify karke cancel karega.</p>
+          <form id="cancelRequestForm" class="form-row-grid" style="margin-top: 10px;">
+            <input type="text" name="customer_name" placeholder="Your Full Name *" required />
+            <input type="tel" name="customer_phone" placeholder="Mobile / WhatsApp Number *" required />
+            <input type="text" name="reason" placeholder="Reason (optional, e.g. Size / Mistake)" />
+            <button type="submit" class="btn btn-small btn-primary">Send Cancel Request</button>
+          </form>
+          <p id="cancelRequestMessage" class="message hidden"></p>
+        </div>
+      </section>
+    </section>
+
+    <section id="influencerSection" data-role-view="influencer" class="hidden" style="margin-top: 24px;">
+      <div class="card" id="creatorApplyCard">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+          <h2>Creator Partner Program</h2>
+          <button type="button" class="btn btn-small" id="backToStoreFromCreator">&larr; Back to Store</button>
+        </div>
+        <p class="muted">Apply karein aur turant apna password banayein — account bante hi aapka Creator Dashboard neeche open ho jaayega.</p>
+        <form id="creatorForm" class="form-stack">
+          <label class="muted" style="font-size:0.8rem;">Full Name *</label>
+          <input type="text" name="name" placeholder="Your Full Name *" required />
+          <label class="muted" style="font-size:0.8rem;">Unique Creator Handle *</label>
+          <input type="text" name="handle" placeholder="Unique Creator Handle (e.g. rahul123) *" required />
+          <label class="muted" style="font-size:0.8rem;">Create Password *</label>
+          <input type="password" name="password" placeholder="Create Password (min 4 chars) *" autocomplete="new-password" required />
+          <label class="muted" style="font-size:0.8rem;">WhatsApp / Phone Number *</label>
+          <input type="tel" name="phone" placeholder="WhatsApp / Phone Number *" required />
+          <label class="muted" style="font-size:0.8rem;">Parent Creator Handle (Optional)</label>
+          <input type="text" name="parent_handle" id="creatorParentHandleInput" placeholder="Parent Creator Handle (Optional)" />
+          <button type="submit" class="btn btn-primary">Create Account &amp; Open Dashboard</button>
+        </form>
+        <p id="creatorMessage" class="message hidden"></p>
+      </div>
+
+      <div class="card" id="creatorDashboardCard" style="margin-top: 20px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+          <h3>Creator Dashboard</h3>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button type="button" class="btn btn-small" id="switchCreatorAccountBtn">Switch / Login Handle</button>
+            <button type="button" class="btn btn-small del-btn" id="logoutCreatorAccountBtn">Logout</button>
+          </div>
+        </div>
+        <p class="muted">Apna Creator Handle aur Password daal kar dashboard kholein — yahan aapko Referral Link, Product Link Generator, Earnings Breakup, Referred Orders, Payout UPI aur Password Change milenge.</p>
+        <form id="creatorLookupForm" class="form-row-grid" style="margin-top: 12px;">
+          <input type="text" name="handle" id="creatorLookupHandleInput" placeholder="Enter your handle (e.g. rahul123)" required />
+          <input type="password" name="password" id="creatorLookupPasswordInput" placeholder="Password (if set)" autocomplete="current-password" />
+          <button type="submit" class="btn btn-primary">Open Creator Dashboard</button>
+        </form>
+        <p id="creatorLookupMessage" class="message hidden"></p>
+        <div id="creatorDashboardBox" class="hidden" style="margin-top: 16px;"></div>
+      </div>
+    </section>
+  </main>
+
+  <div class="hulle-bottom-dock" aria-label="Store Navigation">
+    <div class="hulle-dock-left">
+      <button type="button" class="hulle-dock-btn active" id="dockHomeBtn">Home</button>
+      <button type="button" class="hulle-dock-btn" id="dockCategoryBtn">Category</button>
+    </div>
+
+    <div class="hulle-corner-account-wrap">
+      <div id="cornerAccountMenu" class="hulle-corner-menu hidden">
+        <button type="button" id="cornerNormalAccountBtn">Normal Account (My Orders)</button>
+        <button type="button" id="cornerCreatorAccountBtn">Creator Account</button>
+        <button type="button" id="cornerAdminAccountBtn">Admin Account</button>
+      </div>
+      <button type="button" class="hulle-dock-btn btn-primary" id="cornerAccountToggle">Account &#9652;</button>
+    </div>
+  </div>
+
+  <footer class="site-footer">
+    <div class="container">
+      <p>&copy; <span id="year">2026</span> HULLE. All rights reserved.</p>
+    </div>
+  </footer>
+
+  <!-- Customer Order Modal (with optional instant account creation right at checkout) -->
+  <div id="customerOrderModal" class="modal hidden" role="dialog" aria-modal="true" aria-label="Place Order">
+    <div class="modal-card" style="max-width: 500px;">
+      <div class="modal-header">
+        <h3>Place Your Order</h3>
+        <button type="button" id="closeCustomerOrderModal" class="btn btn-small">&times; Close</button>
+      </div>
+      <div id="orderProductSummary" class="list-item-box" style="margin-bottom: 12px;"></div>
+      <form id="customerOrderForm" class="form-stack">
+        <input type="hidden" name="product_id" />
+        <input type="text" name="customer_name" placeholder="Your Full Name *" required />
+        <input type="tel" name="customer_phone" placeholder="Mobile / WhatsApp Number *" required />
+        <div class="card" style="padding: 12px; background: var(--surface-2);">
+          <div style="font-size: 0.85rem; font-weight: 700; color: var(--accent); margin-bottom: 8px;">Delivery Address Details</div>
+          <div class="form-row-grid" style="margin-bottom: 8px;">
+            <input type="text" name="addr_pincode" placeholder="Pincode (6-digit) *" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required />
+            <input type="text" name="addr_state" placeholder="State *" required />
+          </div>
+          <div class="form-row-grid" style="margin-bottom: 8px;">
+            <input type="text" name="addr_city" placeholder="City / District *" required />
+            <input type="text" name="addr_house" placeholder="House No. / Building Name *" required />
+          </div>
+          <div class="form-stack" style="gap: 8px;">
+            <input type="text" name="addr_area" placeholder="Road Name / Area / Colony *" required />
+            <input type="text" name="addr_landmark" placeholder="Nearby Landmark / Village / Chowk (Optional)" />
+          </div>
+        </div>
+        <div class="form-row-grid">
+          <div>
+            <label class="muted" style="font-size:0.8rem;">Size (Juta / Kapde / Lahnga)</label>
+            <select name="selected_size" id="orderSizeSelect">
+              <option value="Free Size">Free Size</option>
+            </select>
+          </div>
+          <div>
+            <label class="muted" style="font-size:0.8rem;">Quantity</label>
+            <input type="number" name="quantity" value="1" min="1" max="20" required />
+          </div>
+        </div>
+        <div>
+          <label class="muted" style="font-size:0.8rem;">Creator Ref Code (Optional)</label>
+          <input type="text" name="ref_code" placeholder="Auto-filled from link" />
+        </div>
+        <div class="card" style="padding: 12px; background: var(--surface-2);">
+          <div style="font-size: 0.85rem; font-weight: 700; color: var(--accent); margin-bottom: 4px;">Optional: Usi Waqt Customer Account Banayein</div>
+          <div class="muted" style="font-size: 0.78rem; margin-bottom: 8px;">Username + Password daal kar account turant banayein — baad mein bina Order ID ke saare orders aur details dikhenge.</div>
+          <div class="form-row-grid">
+            <input type="text" name="account_username" placeholder="Create Username (optional)" autocomplete="username" />
+            <input type="password" name="account_password" placeholder="Create Password (optional)" autocomplete="new-password" />
+          </div>
+        </div>
+        <div class="list-item-box" style="margin-top: 4px;">
+          <span>Total Payable:</span>
+          <strong id="customerOrderTotal">₹0</strong>
+        </div>
+        <button type="submit" class="btn btn-primary full-width">Confirm Order</button>
+      </form>
+      <p id="customerOrderMessage" class="message hidden"></p>
+      <div id="customerOrderReceipt" class="list-item-box hidden" style="flex-direction: column; align-items: flex-start; gap: 8px; margin-top: 10px;"></div>
+    </div>
+  </div>
+
+  <!-- Creator Detail Modal (Admin Inspection) -->
+  <div id="creatorDetailModal" class="modal hidden" role="dialog" aria-modal="true" aria-label="Creator Details">
+    <div class="modal-card" style="max-width: 620px;">
+      <div class="modal-header">
+        <h3 id="creatorDetailTitle">Creator Details</h3>
+        <button type="button" id="closeCreatorDetailModal" class="btn btn-small">&times; Close</button>
+      </div>
+      <div id="creatorDetailBody"></div>
+    </div>
+  </div>
+
+  <!-- Normal Customer Account Modal (Create Account / Login / View Details & Orders) -->
+  <div id="customerAccountModal" class="modal hidden" role="dialog" aria-modal="true" aria-label="Customer Account">
+    <div class="modal-card" style="max-width: 560px;">
+      <div class="modal-header">
+        <h3>Normal Account &amp; Order Details</h3>
+        <button type="button" id="closeCustomerAccountModal" class="btn btn-small">&times; Close</button>
+      </div>
+      <div class="acct-tabs">
+        <button type="button" class="btn btn-small active" id="acctTabSignup">Create / Link Account</button>
+        <button type="button" class="btn btn-small" id="acctTabLogin">Login Existing</button>
+        <button type="button" class="btn btn-small" id="logoutCustomerAccountBtn" style="margin-left:auto;">Logout</button>
+      </div>
+
+      <form id="customerAccountForm" class="form-stack">
+        <label class="muted" style="font-size:0.8rem;">Full Name *</label>
+        <input type="text" name="customer_name" placeholder="Your Full Name *" required />
+        <label class="muted" style="font-size:0.8rem;">Mobile / WhatsApp Number *</label>
+        <input type="tel" name="customer_phone" placeholder="Mobile / WhatsApp Number *" required />
+        <div class="form-row-grid">
+          <div>
+            <label class="muted" style="font-size:0.8rem;">Create Username *</label>
+            <input type="text" name="username" placeholder="e.g. anand_user" autocomplete="username" required />
+          </div>
+          <div>
+            <label class="muted" style="font-size:0.8rem;">Create Password *</label>
+            <input type="password" name="password" placeholder="Min 4 characters" autocomplete="new-password" required />
+          </div>
+        </div>
+        <label class="muted" style="font-size:0.8rem;">Bound Creator Ref Handle (Optional)</label>
+        <input type="text" name="bound_ref" placeholder="e.g. rahul123" />
+        <button type="submit" class="btn btn-primary full-width">Save Account &amp; Show Details</button>
+      </form>
+
+      <form id="customerLoginForm" class="form-stack hidden" style="display:none;">
+        <label class="muted" style="font-size:0.8rem;">Username *</label>
+        <input type="text" name="username" placeholder="Your Username *" autocomplete="username" required />
+        <label class="muted" style="font-size:0.8rem;">Password *</label>
+        <input type="password" name="password" placeholder="Your Password *" autocomplete="current-password" required />
+        <button type="submit" class="btn btn-primary full-width">Login &amp; View Orders</button>
+      </form>
+
+      <p id="customerAccountMessage" class="message hidden"></p>
+      <div id="customerAccountSummary" class="list-item-box hidden" style="flex-direction:column; align-items:flex-start; gap:6px; margin-top:12px;"></div>
+      <div id="customerOrdersList" style="margin-top: 14px;"></div>
+    </div>
+  </div>
+
+  <!-- Quick Product Commission Modal -->
+  <div id="productCommissionModal" class="modal hidden" role="dialog" aria-modal="true" aria-label="Edit Product Commission">
+    <div class="modal-card" style="max-width: 480px;">
+      <div class="modal-header">
+        <h3 id="quickCommTitle">Edit Product Commission</h3>
+        <button type="button" id="closeProductCommissionModal" class="btn btn-small">&times; Close</button>
+      </div>
+      <form id="quickCommissionForm" class="form-stack">
+        <input type="hidden" name="product_id" />
+        <label class="muted" style="font-size:0.8rem;">Payout Mode</label>
+        <select name="payout_mode">
+          <option value="original_50_50">Original / Split Commission</option>
+          <option value="split_commission">Affiliate Split Commission</option>
+          <option value="direct_link">Direct External Link (No Split)</option>
+        </select>
+        <div class="form-row-grid">
+          <div>
+            <label class="muted" style="font-size:0.8rem;">1st Order Comm. Type</label>
+            <select name="commission_type">
+              <option value="percent">Percent (%)</option>
+              <option value="fixed">Fixed (₹ / unit)</option>
+            </select>
+          </div>
+          <div>
+            <label class="muted" style="font-size:0.8rem;">1st Order Comm. Value</label>
+            <input type="number" name="commission_value" step="0.01" min="0" value="10" />
+          </div>
+        </div>
+        <div class="form-row-grid">
+          <div>
+            <label class="muted" style="font-size:0.8rem;">Parent Override Type</label>
+            <select name="parent_commission_type">
+              <option value="percent">Percent (%)</option>
+              <option value="fixed">Fixed (₹ / unit)</option>
+            </select>
+          </div>
+          <div>
+            <label class="muted" style="font-size:0.8rem;">Parent Override Value</label>
+            <input type="number" name="parent_commission_value" step="0.01" min="0" value="0" />
+          </div>
+        </div>
+        <div class="form-row-grid">
+          <div>
+            <label class="muted" style="font-size:0.8rem;">Lifetime Repeat Type</label>
+            <select name="lifetime_commission_type">
+              <option value="percent">Percent (%)</option>
+              <option value="fixed">Fixed (₹ / unit)</option>
+            </select>
+          </div>
+          <div>
+            <label class="muted" style="font-size:0.8rem;">Lifetime Repeat Value</label>
+            <input type="number" name="lifetime_commission_value" step="0.01" min="0" value="5" />
+          </div>
+        </div>
+        <button type="submit" class="btn btn-primary full-width">Save Commission Rules</button>
+      </form>
+      <p id="quickCommissionMessage" class="message hidden"></p>
+    </div>
+  </div>
+
+  <!-- Full Admin Dashboard Modal with Working Tabs -->
+  <div id="adminModal" class="modal hidden" role="dialog" aria-modal="true" aria-label="Admin Dashboard">
+    <div class="modal-card" style="max-width: 780px;">
+      <div class="modal-header">
+        <h2>HULLE Admin Dashboard</h2>
+        <button type="button" id="closeAdmin" class="btn btn-small">&times; Close</button>
+      </div>
+
+      <div id="adminLoginSection">
+        <p class="muted">Admin email aur password se login karein.</p>
+        <form id="loginForm" class="form-stack">
+          <input type="email" name="email" placeholder="Admin Email *" required />
+          <input type="password" name="password" placeholder="Admin Password *" required />
+          <button type="submit" class="btn btn-primary">Login to Admin Panel</button>
+        </form>
+        <p id="loginError" class="message hidden"></p>
+      </div>
+
+      <div id="adminProductSection" class="hidden">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:10px;">
+          <div class="creator-stats-grid" style="flex:1; margin:0;">
+            <div class="stat-box">
+              <span class="muted">Active Sales</span>
+              <strong id="totalSalesText">₹0</strong>
+            </div>
+            <div class="stat-box">
+              <span class="muted">Active Orders</span>
+              <strong id="totalOrdersText">0</strong>
+            </div>
+            <div class="stat-box">
+              <span class="muted">Cancelled Orders</span>
+              <strong id="cancelledOrdersText">0</strong>
+            </div>
+            <div class="stat-box">
+              <span class="muted">Active Commission</span>
+              <strong id="activeCommissionText">₹0</strong>
+            </div>
+          </div>
+          <button type="button" class="btn btn-small del-btn" id="logoutBtn">Logout Admin</button>
+        </div>
+
+        <div class="admin-tabs">
+          <button type="button" class="btn btn-small tab-btn active" data-tab="tabProducts">Products</button>
+          <button type="button" class="btn btn-small tab-btn" data-tab="tabCatalog">Banners &amp; Categories</button>
+          <button type="button" class="btn btn-small tab-btn" data-tab="tabOrders">Orders</button>
+          <button type="button" class="btn btn-small tab-btn" data-tab="tabCreators">Creators</button>
+          <button type="button" class="btn btn-small tab-btn" data-tab="tabCommissions">Commissions</button>
+          <button type="button" class="btn btn-small tab-btn" data-tab="tabCustomers">Customers</button>
+          <button type="button" class="btn btn-small tab-btn" data-tab="tabCancelReqs">Cancel Requests</button>
+        </div>
+
+        <!-- Tab 1: Products -->
+        <div id="tabProducts" class="admin-panel active">
+          <form id="productForm" class="form-stack">
+            <div class="form-row-grid">
+              <div>
+                <label class="muted" style="font-size:0.8rem;">Product Type</label>
+                <select name="type">
+                  <option value="original">HULLE Original</option>
+                  <option value="affiliate">Creator / Partner Pick</option>
+                </select>
+              </div>
+              <div>
+                <label class="muted" style="font-size:0.8rem;">Payout Mode</label>
+                <select name="payout_mode">
+                  <option value="original_50_50">Original / Split Commission</option>
+                  <option value="split_commission">Affiliate Split Commission</option>
+                  <option value="direct_link">Direct External Link</option>
+                </select>
+              </div>
+            </div>
+            <div class="form-row-grid">
+              <input type="text" name="name" placeholder="Product Name *" required />
+              <input type="number" name="price" placeholder="Price (₹) *" min="0" step="0.01" required />
+            </div>
+            <div class="form-row-grid">
+              <div>
+                <label class="muted" style="font-size:0.8rem;">Category</label>
+                <select name="category" id="productCategorySelect">
+                  <option value="">Select Category...</option>
+                </select>
+              </div>
+              <div>
+                <label class="muted" style="font-size:0.8rem;">Sizes (comma separated)</label>
+                <input type="text" name="sizes" placeholder="S, M, L, XL, Free Size" value="S, M, L, XL, Free Size" />
+              </div>
+            </div>
+            <div class="form-row-grid">
+              <div>
+                <label class="muted" style="font-size:0.8rem;">1st Order Comm. Type</label>
+                <select name="commission_type">
+                  <option value="percent">Percent (%)</option>
+                  <option value="fixed">Fixed (₹ / unit)</option>
+                </select>
+              </div>
+              <div>
+                <label class="muted" style="font-size:0.8rem;">1st Order Comm. Value</label>
+                <input type="number" name="commission_value" step="0.01" min="0" value="10" />
+              </div>
+            </div>
+            <div class="form-row-grid">
+              <div>
+                <label class="muted" style="font-size:0.8rem;">Parent Creator Comm. Type</label>
+                <select name="parent_commission_type">
+                  <option value="percent">Percent (%)</option>
+                  <option value="fixed">Fixed (₹ / unit)</option>
+                </select>
+              </div>
+              <div>
+                <label class="muted" style="font-size:0.8rem;">Parent Creator Comm. Value</label>
+                <input type="number" name="parent_commission_value" step="0.01" min="0" value="0" />
+              </div>
+            </div>
+            <div class="form-row-grid">
+              <div>
+                <label class="muted" style="font-size:0.8rem;">Lifetime Repeat Comm. Type</label>
+                <select name="lifetime_commission_type">
+                  <option value="percent">Percent (%)</option>
+                  <option value="fixed">Fixed (₹ / unit)</option>
+                </select>
+              </div>
+              <div>
+                <label class="muted" style="font-size:0.8rem;">Lifetime Repeat Comm. Value</label>
+                <input type="number" name="lifetime_commission_value" step="0.01" min="0" value="5" />
+              </div>
+            </div>
+            <input type="url" name="link" placeholder="Source / Partner / Affiliate URL (Optional)" />
+            <textarea name="description" rows="2" placeholder="Product description..."></textarea>
+            <div>
+              <label class="muted" style="font-size:0.8rem;">Upload Product Photos (Multiple allowed)</label>
+              <input type="file" name="imageFile" accept="image/*" multiple />
+            </div>
+            <button type="submit" class="btn btn-primary">Publish Product</button>
+          </form>
+          <p id="productMessage" class="message hidden"></p>
+          <h4 style="margin-top:18px;">Published Products</h4>
+          <div id="adminProductList" class="form-stack"></div>
+        </div>
+
+        <!-- Tab 2: Banners & Categories -->
+        <div id="tabCatalog" class="admin-panel">
+          <h4>Add Banner</h4>
+          <form id="bannerForm" class="form-stack">
+            <input type="text" name="title" placeholder="Banner Title *" required />
+            <input type="text" name="subtitle" placeholder="Subtitle (Optional)" />
+            <input type="url" name="target_url" placeholder="Target URL (Optional)" />
+            <input type="file" name="bannerFile" accept="image/*" required />
+            <button type="submit" class="btn btn-primary">Add Banner</button>
+          </form>
+          <p id="bannerMessage" class="message hidden"></p>
+          <div id="adminBannerList" class="form-stack" style="margin-top:12px;"></div>
+
+          <hr style="margin: 18px 0; border-color: rgba(255,255,255,0.1);" />
+
+          <h4>Add Category</h4>
+          <form id="categoryForm" class="form-row-grid">
+            <input type="text" name="name" placeholder="New Category Name (e.g. Footwear) *" required />
+            <button type="submit" class="btn btn-primary">Add Category</button>
+          </form>
+          <p id="categoryMessage" class="message hidden"></p>
+          <div id="adminCategoryList" class="form-stack" style="margin-top:12px;"></div>
+        </div>
+
+        <!-- Tab 3: Orders -->
+        <div id="tabOrders" class="admin-panel">
+          <h4>Record Manual / Offline Order</h4>
+          <form id="orderForm" class="form-row-grid">
+            <input type="text" name="customer_name" placeholder="Customer Name *" required />
+            <input type="tel" name="customer_phone" placeholder="Customer Phone *" required />
+            <input type="number" name="amount" placeholder="Amount (₹) *" step="0.01" min="0" required />
+            <input type="text" name="influencer_handle" placeholder="Creator Handle (optional)" />
+            <button type="submit" class="btn btn-primary">Save Order</button>
+          </form>
+          <p id="orderMessage" class="message hidden"></p>
+          <h4 style="margin-top:16px;">All Orders</h4>
+          <div id="adminOrderList" class="form-stack"></div>
+        </div>
+
+        <!-- Tab 4: Creators -->
+        <div id="tabCreators" class="admin-panel">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+            <h4 style="margin:0;">Registered Creators</h4>
+            <button type="button" class="btn btn-small" id="refreshCreatorsBtn">Refresh</button>
+          </div>
+          <div id="creatorList" class="form-stack"></div>
+        </div>
+
+        <!-- Tab 5: Commissions -->
+        <div id="tabCommissions" class="admin-panel">
+          <h4>Creator Commissions &amp; Payouts</h4>
+          <div id="adminCommissionList" class="form-stack"></div>
+        </div>
+
+        <!-- Tab 6: Customers -->
+        <div id="tabCustomers" class="admin-panel">
+          <h4>Customer Summary</h4>
+          <div id="adminCustomerList" class="form-stack"></div>
+        </div>
+
+        <!-- Tab 7: Cancel Requests -->
+        <div id="tabCancelReqs" class="admin-panel">
+          <h4>Customer Cancellation Requests</h4>
+          <div id="adminCancelRequestList" class="form-stack"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Product Detail Modal -->
+  <div id="productDetailModal" class="modal hidden" role="dialog" aria-modal="true" aria-label="Product Details">
+    <div class="modal-card" style="max-width: 560px;">
+      <div class="modal-header">
+        <h3 id="detailModalTitle">Product Details</h3>
+        <button type="button" id="closeProductDetailModal" class="btn btn-small">&times; Close</button>
+      </div>
+      <div id="productDetailBody"></div>
+    </div>
+  </div>
+
+  <!-- Product Gallery Modal -->
+  <div id="productGalleryModal" class="modal hidden" role="dialog" aria-modal="true" aria-label="Product Photos">
+    <div class="modal-card" style="max-width: 560px;">
+      <div class="modal-header">
+        <h3 id="galleryModalTitle">Product Photos</h3>
+        <button type="button" id="closeProductGalleryModal" class="btn btn-small">&times; Close</button>
+      </div>
+      <img id="galleryMainImage" src="" alt="Product Photo" style="width:100%; max-height:360px; object-fit:contain; border-radius:10px; background:#14171f;" />
+      <div id="galleryThumbStrip" style="display:flex; gap:8px; overflow-x:auto; margin-top:10px;"></div>
+    </div>
+  </div>
+
+  <script src="app.js?v=8"></script>
+</body>
+</html>
