@@ -1,9 +1,9 @@
 {
-  "id": "/",
+  "id": "https://hullestreetapp.hullestreet.workers.dev/",
   "name": "HULLE",
   "short_name": "HULLE",
-  "start_url": "/",
-  "scope": "/",
+  "start_url": "https://hullestreetapp.hullestreet.workers.dev/",
+  "scope": "https://hullestreetapp.hullestreet.workers.dev/",
   "display": "standalone",
   "orientation": "portrait",
   "background_color": "#0f1115",
