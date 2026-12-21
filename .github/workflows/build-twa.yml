@@ -1,0 +1,70 @@
+name: Build HULLE Android APK
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install Bubblewrap CLI
+        run: npm install -g @bubblewrap/cli
+
+      - name: Build APK & Generate SHA-256
+        run: |
+          mkdir -p twa-app && cd twa-app
+          keytool -genkeypair -v \
+            -keystore android.keystore \
+            -alias android \
+            -keyalg RSA -keysize 2048 -validity 10000 \
+            -storepass Hulle12345 -keypass Hulle12345 \
+            -dname "CN=HULLE, O=HULLE, C=IN"
+
+          echo "=== YOUR SHA-256 FINGERPRINT (ASSETLINKS MEIN DAALO) ==="
+          keytool -list -v -keystore android.keystore -alias android -storepass Hulle12345 | grep "SHA256:"
+
+          bubblewrap init --manifest="https://hullestreetapp.hullestreet.workers.dev/manifest.json" --directory=. <<EOF
+          hullestreetapp.hullestreet.workers.dev
+          /
+          HULLE
+          HULLE
+          com.hullestreet.app
+          1
+          1.0.0
+          standalone
+          #000000
+          #000000
+          #FFFFFF
+          https://hullestreetapp.hullestreet.workers.dev/icon-512.png
+          
+          
+          y
+          android.keystore
+          android
+          Hulle12345
+          Hulle12345
+          EOF
+
+          yes | bubblewrap build --skipPwaValidation || true
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: HULLE-APK
+          path: |
+            twa-app/app-release-signed.apk
+            twa-app/android.keystore
