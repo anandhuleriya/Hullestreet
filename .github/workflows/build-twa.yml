@@ -19,12 +19,11 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '22'
 
       - name: Install Bubblewrap CLI
         run: npm install -g @bubblewrap/cli
-
-      - name: Build APK & Generate SHA-256
+      - name: Build APK/AAB & Generate SHA-256
         run: |
           mkdir -p twa-app && cd twa-app
           keytool -genkeypair -v \
@@ -37,34 +36,39 @@ jobs:
           echo "=== YOUR SHA-256 FINGERPRINT (ASSETLINKS MEIN DAALO) ==="
           keytool -list -v -keystore android.keystore -alias android -storepass Hulle12345 | grep "SHA256:"
 
-          bubblewrap init --manifest="https://hullestreetapp.hullestreet.workers.dev/manifest.json" --directory=. <<EOF
-          hullestreetapp.hullestreet.workers.dev
-          /
-          HULLE
-          HULLE
-          com.hullestreet.app
-          1
-          1.0.0
-          standalone
-          #000000
-          #000000
-          #FFFFFF
-          https://hullestreetapp.hullestreet.workers.dev/icon-512.png
-          
-          
-          y
-          android.keystore
-          android
-          Hulle12345
-          Hulle12345
-          EOF
+          cat <<'JSON' > twa-manifest.json
+          {
+            "packageId": "com.hullestreet.app",
+            "host": "hullestreetapp.hullestreet.workers.dev",
+            "name": "HULLE",
+            "launcherName": "HULLE",
+            "display": "standalone",
+            "themeColor": "#000000",
+            "navigationColor": "#000000",
+            "backgroundColor": "#FFFFFF",
+            "enableNotifications": true,
+            "startUrl": "/",
+            "iconUrl": "https://hullestreetapp.hullestreet.workers.dev/icon-512.png",
+            "signingKey": {
+              "path": "./android.keystore",
+              "alias": "android"
+            },
+            "appVersionCode": 1,
+            "appVersionName": "1.0.0"
+          }
+          JSON
 
+          yes | bubblewrap update --skipPwaValidation || true
           yes | bubblewrap build --skipPwaValidation || true
+          ls -la
+          find . -maxdepth 3 \( -name "*.apk" -o -name "*.aab" -o -name "android.keystore" \)
 
-      - name: Upload APK
+      - name: Upload Artifacts
         uses: actions/upload-artifact@v4
         with:
           name: HULLE-APK
+          if-no-files-found: warn
           path: |
-            twa-app/app-release-signed.apk
+            twa-app/**/*.apk
+            twa-app/**/*.aab
             twa-app/android.keystore
