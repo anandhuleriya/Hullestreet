@@ -6,7 +6,7 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -24,33 +24,40 @@ jobs:
 
       - name: Install Bubblewrap CLI
         run: npm install -g @bubblewrap/cli
-      - name: Build APK/AAB & Generate SHA-256
+      - name: Restore Keystore & Build APK
         env:
+          KEYSTORE_B64: ${{ secrets.HULLE_KEYSTORE_B64 }}
           KEYSTORE_PASS: ${{ secrets.HULLE_KEYSTORE_PASS }}
+          KEY_ALIAS: ${{ secrets.HULLE_KEY_ALIAS }}
         run: |
           set -e
-          if [ -z "$KEYSTORE_PASS" ]; then
-            echo "ERROR: HULLE_KEYSTORE_PASS secret missing hai"
-            exit 1
+          mkdir -p twa-app
+          echo "$KEYSTORE_B64" | tr -d '[:space:]' | base64 -d > twa-app/android.keystore
+
+          cd twa-app
+          if [ ! -f twa-manifest.json ]; then
+            bubblewrap init --manifest="https://hullestreetapp.hullestreet.workers.dev/manifest.json"
           fi
 
-          mkdir -p twa-app && cd twa-app
-          keytool -genkeypair -v \
-            -keystore android.keystore \
-            -alias android \
-            -keyalg RSA \
-            -keysize 2048 \
-            -validity 10000 \
-            -storepass "$KEYSTORE_PASS" \
-            -keypass "$KEYSTORE_PASS" \
-            -dname "CN=HULLE, OU=Store, O=Hullestreet, L=Delhi, S=DL, C=IN" \
-            -noprompt
+          node -e '
+            const fs = require("fs");
+            const p = "twa-manifest.json";
+            const m = JSON.parse(fs.readFileSync(p, "utf8"));
+            m.packageId = "dev.workers.anandhuleriya.falling_lake_bd16.twa";
+            m.signingKey = {
+              path: "./android.keystore",
+              alias: process.env.KEY_ALIAS || "hulle"
+            };
+            fs.writeFileSync(p, JSON.stringify(m, null, 2));
+          '
 
-          echo "=== YOUR SHA-256 FINGERPRINT ==="
-          keytool -list -v \
-            -keystore android.keystore \
-            -alias android \
-            -storepass "$KEYSTORE_PASS" | grep "SHA256:" || true
-
-          yes | bubblewrap init --manifest="https://red-wood-73e5.hullestreet.workers.dev/manifest.json"
-          bubblewrap build
+          yes | bubblewrap update || true
+          printf "%s\n%s\n" "$KEYSTORE_PASS" "$KEYSTORE_PASS" | bubblewrap build
+      - name: Upload APK/AAB
+        uses: actions/upload-artifact@v4
+        with:
+          name: hulle-android-build
+          path: |
+            twa-app/*.apk
+            twa-app/*.aab
+          if-no-files-found: error
