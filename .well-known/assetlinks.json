@@ -3,9 +3,9 @@
     "relation": ["delegate_permission/common.handle_all_urls"],
     "target": {
       "namespace": "android_app",
-      "package_name": "com.hullestreet.app",
+      "package_name": "dev.workers.anandhuleriya.falling_lake_bd16.twa",
       "sha256_cert_fingerprints": [
-        "65:4C:6D:55:AF:25:81:CC:3A:87:8B:DA:6C:44:4B:58:10:9E:D9:94:BF:4F:D6:4F:B7:BF:02:08:C1:11:AC:2D"
+        "F4:AF:A6:83:2A:28:38:E4:19:B4:B3:7D:20:38:E3:F2:B1:2F:F4:5C:7E:E2:BD:B8:88:B0:98:E0:8A:CB:60:F3"
       ]
     }
   }
