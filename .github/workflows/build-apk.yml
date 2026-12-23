@@ -197,7 +197,7 @@ jobs:
           HULLE_KEYSTORE_B64: ${{ secrets.HULLE_KEYSTORE_B64 }}
           HULLE_KEYSTORE_PASS: ${{ secrets.HULLE_KEYSTORE_PASS }}
           HULLE_KEY_ALIAS: ${{ secrets.HULLE_KEY_ALIAS }}
-        run: |
+        run: |-
           set -euo pipefail
           rm -rf twa-app/android.keystore
           mkdir -p twa-app
@@ -216,7 +216,7 @@ jobs:
           STORE_PASS: ${{ secrets.HULLE_KEYSTORE_PASS }}
           KEY_ALIAS: ${{ env.FINAL_ALIAS }}
           KEY_PASS: ${{ secrets.HULLE_KEYSTORE_PASS }}
-        run: |
+        run: |-
           set -euo pipefail
           SDK_DIR="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
           printf 'sdk.dir=%s\n' "$SDK_DIR" > local.properties
