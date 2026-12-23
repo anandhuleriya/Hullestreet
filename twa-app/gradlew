@@ -1,0 +1,14 @@
+#!/usr/bin/env sh
+set -eu
+
+DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+JAR="$DIR/gradle/wrapper/gradle-wrapper.jar"
+JAVA_EXE="${JAVA_HOME:-}/bin/java"
+[ -x "$JAVA_EXE" ] || JAVA_EXE="java"
+
+if [ ! -f "$JAR" ]; then
+  mkdir -p "$DIR/gradle/wrapper"
+  curl -fsSL "https://raw.githubusercontent.com/gradle/gradle/v8.7.0/gradle/wrapper/gradle-wrapper.jar" -o "$JAR"
+fi
+
+exec "$JAVA_EXE" -Xmx2g -jar "$JAR" "$@"
