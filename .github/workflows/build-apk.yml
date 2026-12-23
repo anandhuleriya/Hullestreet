@@ -98,7 +98,8 @@ jobs:
           }
           EOF
 
-          npx --yes @bubblewrap/cli doctor --jdkPath "$JAVA_HOME" --androidSdkPath "$SDK_DIR" || true
+          npx --yes @bubblewrap/cli updateConfig --jdkPath "$JAVA_HOME" --androidSdkPath "$SDK_DIR"
+          npx --yes @bubblewrap/cli doctor --jdkPath "$JAVA_HOME" --androidSdkPath "$SDK_DIR"
           npx --yes @bubblewrap/cli build --jdkPath "$JAVA_HOME" --androidSdkPath "$SDK_DIR"
 
       - name: Upload Signed APK
