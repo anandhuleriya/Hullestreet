@@ -1,53 +1,59 @@
-name: Build HULLE Android AAB
+name: Build HULLE TWA
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - main
 
 jobs:
   build:
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: twa-app
 
     steps:
-      - name: Checkout repo
+      - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Set up Java 17
+      - name: Set up JDK 21
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: '21'
 
-      - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.7'
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
 
-      - name: Restore and verify keystore
+      - name: Decode keystore
         env:
-          HULLE_KEYSTORE_B64: ${{ secrets.HULLE_KEYSTORE_B64 }}
-          HULLE_KEYSTORE_PASS: ${{ secrets.HULLE_KEYSTORE_PASS }}
-          HULLE_KEY_ALIAS: ${{ secrets.HULLE_KEY_ALIAS }}
+          KEYSTORE_B64: ${{ secrets.HULLE_KEYSTORE_B64 }}
         run: |
-          test -n "$HULLE_KEYSTORE_B64"
-          test -n "$HULLE_KEYSTORE_PASS"
-          test -n "$HULLE_KEY_ALIAS"
-          echo "$HULLE_KEYSTORE_B64" | tr -d '[:space:]' | base64 -d > app/android.keystore
-          test -s app/android.keystore
-          keytool -list -keystore app/android.keystore -storepass "$HULLE_KEYSTORE_PASS" -alias "$HULLE_KEY_ALIAS" >/dev/null
-          echo "Keystore & alias verified"
+          mkdir -p android
+          echo "$KEYSTORE_B64" | tr -d '[:space:]' | base64 -d > android/android.keystore
+          ls -lh android/android.keystore
 
-      - name: Build release AAB via Gradle
+      - name: Grant gradlew permission
+        run: chmod +x gradlew
+
+      - name: Build signed AAB and APK
         env:
-          STORE_PASS: ${{ secrets.HULLE_KEYSTORE_PASS }}
-          KEY_ALIAS: ${{ secrets.HULLE_KEY_ALIAS }}
-          KEY_PASS: ${{ secrets.HULLE_KEYSTORE_PASS }}
-        run: gradle --no-daemon :app:bundleRelease
+          HULLE_KEYSTORE_PASS: ${{ secrets.HULLE_KEYSTORE_PASS }}
+          HULLE_KEY_ALIAS: hulle
+          HULLE_KEY_PASS: ${{ secrets.HULLE_KEYSTORE_PASS }}
+        run: |
+          ./gradlew :app:bundleRelease :app:assembleRelease \
+            -PHULLE_STORE_FILE=$GITHUB_WORKSPACE/android/android.keystore \
+            -PHULLE_STORE_PASSWORD="$HULLE_KEYSTORE_PASS" \
+            -PHULLE_KEY_ALIAS="$HULLE_KEY_ALIAS" \
+            -PHULLE_KEY_PASSWORD="$HULLE_KEY_PASS"
 
-      - name: Upload release AAB
+      - name: Upload AAB artifact
         uses: actions/upload-artifact@v4
         with:
           name: hulle-twa-release
-          path: twa-app/app/build/outputs/bundle/release/app-release.aab
+          path: app/build/outputs/bundle/release/*.aab
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: hulle-twa-apk
+          path: app/build/outputs/apk/release/*.apk
