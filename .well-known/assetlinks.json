@@ -1,11 +1,14 @@
+
 [
   {
-    "relation": ["delegate_permission/common.handle_all_urls"],
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
     "target": {
       "namespace": "android_app",
       "package_name": "dev.workers.anandhuleriya.falling_lake_bd16.twa",
       "sha256_cert_fingerprints": [
-        "F4:AF:A6:83:2A:28:38:E4:19:B4:B3:7D:20:38:E3:F2:B1:2F:F4:5C:7E:E2:BD:B8:88:B0:98:E0:8A:CB:60:F3"
+        "2E:2A:AD:95:9C:81:FD:30:D9:1F:7F:E1:C9:87:4D:E5:53:ED:19:4D:C2:73:3A:CC:3F:00:C7:14:EC:58:9C:CE"
       ]
     }
   }
