@@ -109,7 +109,7 @@ android {
 }
 
 dependencies {
-    implementation 'androidx.browser:browser:1.8.0'
+    implementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.5.0'
 }
 EOF
 
@@ -126,11 +126,7 @@ cat <<'EOF' > twa-app/app/src/main/AndroidManifest.xml
         android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
 
         <activity
-            android:name="androidx.browser.customtabs.CustomTabsFallbackActivity"
-            android:exported="false" />
-
-        <activity
-            android:name="android.google.play.billing.twa.LauncherActivity"
+            android:name="com.google.androidbrowserhelper.trusted.LauncherActivity"
             android:exported="true"
             android:label="@string/launcher_name">
             <meta-data
@@ -192,41 +188,26 @@ jobs:
           log-accepted-android-sdk-licenses: true
           packages: platform-tools platforms;android-34 build-tools;34.0.0
 
-      - name: Restore & Verify Keystore
+      - name: Restore and verify keystore
         env:
           HULLE_KEYSTORE_B64: ${{ secrets.HULLE_KEYSTORE_B64 }}
           HULLE_KEYSTORE_PASS: ${{ secrets.HULLE_KEYSTORE_PASS }}
           HULLE_KEY_ALIAS: ${{ secrets.HULLE_KEY_ALIAS }}
-        run: |-
+        run: |
           set -euo pipefail
-          rm -rf twa-app/android.keystore
+          rm -f twa-app/android.keystore
           mkdir -p twa-app
           printf '%s' "$HULLE_KEYSTORE_B64" | tr -d '[:space:]' | base64 -d > twa-app/android.keystore
           test -s twa-app/android.keystore
           DETECTED_ALIAS=$(keytool -list -keystore twa-app/android.keystore -storepass "$HULLE_KEYSTORE_PASS" | awk -F'[, ]+' '/PrivateKeyEntry/{print $1; exit}')
           FINAL_ALIAS="${DETECTED_ALIAS:-$HULLE_KEY_ALIAS}"
-          echo "FINAL_ALIAS=$FINAL_ALIAS" >> "$GITHUB_ENV"
+          echo "FINAL_ALIAS=${FINAL_ALIAS}" >> "$GITHUB_ENV"
           echo "Keystore OK (alias=${FINAL_ALIAS})"
 
-      - name: Build Release AAB via Gradle
+      - name: Build release AAB via Gradle
         working-directory: twa-app
         env:
           JAVA_HOME: ${{ env.JAVA_HOME }}
           STORE_FILE: android.keystore
           STORE_PASS: ${{ secrets.HULLE_KEYSTORE_PASS }}
-          KEY_ALIAS: ${{ env.FINAL_ALIAS }}
-          KEY_PASS: ${{ secrets.HULLE_KEYSTORE_PASS }}
-        run: |-
-          set -euo pipefail
-          SDK_DIR="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
-          printf 'sdk.dir=%s\n' "$SDK_DIR" > local.properties
-          chmod +x ./gradlew
-          ./gradlew --no-daemon bundleRelease
-
-      - name: Upload Release AAB
-        uses: actions/upload-artifact@v4
-        with:
-          name: hulle-twa-release
-          path: twa-app/app/build/outputs/bundle/release/app-release.aab
-          if-no-files-found: error
-EOF
+          KEY_ALIAS
