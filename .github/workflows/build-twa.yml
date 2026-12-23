@@ -17,6 +17,9 @@ jobs:
           distribution: temurin
           java-version: '17'
 
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
@@ -35,24 +38,10 @@ jobs:
           printf '%s' "$KEYSTORE_B64" | tr -d '[:space:]' | base64 -d > twa-app/android.keystore
 
           JDK_DIR="$(dirname "$(dirname "$(readlink -f "$(which java)")")")"
-          SDK_DIR="$HOME/android-sdk"
-
-          if [ ! -x "$SDK_DIR/cmdline-tools/latest/bin/sdkmanager" ]; then
-            rm -rf "$SDK_DIR"
-            mkdir -p "$SDK_DIR/cmdline-tools"
-            curl -fsSL https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip -o /tmp/cmdtools.zip
-            unzip -q /tmp/cmdtools.zip -d /tmp/cmdtools
-            mv /tmp/cmdtools/cmdline-tools "$SDK_DIR/cmdline-tools/latest"
-            rm -rf /tmp/cmdtools /tmp/cmdtools.zip
-          fi
-
-          export JAVA_HOME="$JDK_DIR"
-          export ANDROID_HOME="$SDK_DIR"
-          export ANDROID_SDK_ROOT="$SDK_DIR"
-          export PATH="$SDK_DIR/cmdline-tools/latest/bin:$SDK_DIR/platform-tools:$PATH"
-
-          yes | sdkmanager --sdk_root="$SDK_DIR" --licenses >/dev/null || true
-          sdkmanager --sdk_root="$SDK_DIR" --install "platform-tools" "platforms;android-34" "build-tools;34.0.0"
+          SDK_DIR="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
+          echo "JDK_DIR=$JDK_DIR"
+          echo "SDK_DIR=$SDK_DIR"
+          ls -la "$SDK_DIR"
 
           printf '{"jdkPath":"%s","androidSdkPath":"%s"}\n' "$JDK_DIR" "$SDK_DIR" > "$HOME/.bubblewrap/config.json"
 
@@ -89,7 +78,6 @@ jobs:
             fs.writeFileSync(p, JSON.stringify(m, null, 2));
           '
 
-          bubblewrap update --skipPwaValidation < /dev/null || true
           printf "%s\n%s\n" "$KEYSTORE_PASS" "$KEYSTORE_PASS" | bubblewrap build --skipPwaValidation
 
       - name: Upload APK/AAB
