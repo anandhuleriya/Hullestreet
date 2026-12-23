@@ -38,6 +38,9 @@ jobs:
           mkdir -p twa-app "$HOME/.bubblewrap"
           printf '%s' "$KEYSTORE_B64" | tr -d '[:space:]' | base64 -d > twa-app/android.keystore
           ls -lh twa-app/android.keystore
+          echo "=== LIST ALIASES ==="
+          keytool -list -keystore twa-app/android.keystore -storepass "$KEYSTORE_PASS"
+          echo "=== CHECK ALIAS ==="
           keytool -list -v -keystore twa-app/android.keystore -storepass "$KEYSTORE_PASS" -alias "$KEY_ALIAS" | grep -E "Alias name|SHA256"
       - name: Setup Android SDK
         run: |
