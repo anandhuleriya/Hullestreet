@@ -6,7 +6,7 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 30
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -31,15 +31,29 @@ jobs:
           KEY_ALIAS: ${{ secrets.HULLE_KEY_ALIAS }}
         run: |
           set -e
-          mkdir -p twa-app "$HOME/android-sdk" "$HOME/.bubblewrap"
+          mkdir -p twa-app "$HOME/.bubblewrap"
           printf '%s' "$KEYSTORE_B64" | tr -d '[:space:]' | base64 -d > twa-app/android.keystore
 
           JDK_DIR="$(dirname "$(dirname "$(readlink -f "$(which java)")")")"
-          export JAVA_HOME="$JDK_DIR"
-          export ANDROID_HOME="$HOME/android-sdk"
-          export ANDROID_SDK_ROOT="$HOME/android-sdk"
+          SDK_DIR="$HOME/android-sdk"
 
-          printf '{"jdkPath":"%s","androidSdkPath":"%s"}\n' "$JDK_DIR" "$HOME/android-sdk" > "$HOME/.bubblewrap/config.json"
+          if [ ! -x "$SDK_DIR/cmdline-tools/latest/bin/sdkmanager" ]; then
+            mkdir -p "$SDK_DIR/cmdline-tools"
+            curl -fsSL https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip -o /tmp/cmdtools.zip
+            unzip -q /tmp/cmdtools.zip -d /tmp/cmdtools
+            mv /tmp/cmdtools/cmdline-tools "$SDK_DIR/cmdline-tools/latest"
+            rm -rf /tmp/cmdtools /tmp/cmdtools.zip
+          fi
+
+          export JAVA_HOME="$JDK_DIR"
+          export ANDROID_HOME="$SDK_DIR"
+          export ANDROID_SDK_ROOT="$SDK_DIR"
+          export PATH="$SDK_DIR/cmdline-tools/latest/bin:$SDK_DIR/platform-tools:$PATH"
+
+          yes | sdkmanager --sdk_root="$SDK_DIR" --licenses >/dev/null || true
+          sdkmanager --sdk_root="$SDK_DIR" "platform-tools" "platforms;android-34" "build-tools;34.0.0"
+
+          printf '{"jdkPath":"%s","androidSdkPath":"%s"}\n' "$JDK_DIR" "$SDK_DIR" > "$HOME/.bubblewrap/config.json"
 
           cd twa-app
           cat > twa-manifest.json <<'EOF'
@@ -51,48 +65,21 @@ jobs:
             "display": "standalone",
             "orientation": "portrait",
             "themeColor": "#0F1115",
-            "themeColorDark": "#0F1115",
-            "navigationColor": "#0F1115",
-            "navigationColorDark": "#0F1115",
-            "navigationDividerColor": "#0F1115",
-            "navigationDividerColorDark": "#0F1115",
             "backgroundColor": "#0F1115",
-            "enableNotifications": true,
             "startUrl": "/",
             "iconUrl": "https://hullestreetapp.hullestreet.workers.dev/icon-512.png",
             "maskableIconUrl": "https://hullestreetapp.hullestreet.workers.dev/icon-512.png",
-            "splashScreenFadeOutDuration": 300,
             "signingKey": {
               "path": "./android.keystore",
               "alias": "hulle"
             },
             "appVersionName": "1",
             "appVersionCode": 1,
-            "shortcuts": [],
-            "generatorApp": "bubblewrap-cli",
             "webManifestUrl": "https://hullestreetapp.hullestreet.workers.dev/manifest.json",
-            "fallbackType": "customtabs",
-            "features": {},
-            "alphaDependencies": {
-              "enabled": false
-            },
-            "enableSiteSettingsShortcut": true,
-            "isChromeOSOnly": false,
-            "isMetaQuest": false,
-            "minSdkVersion": 21,
-            "orientationPreferences": {
-              "rotationType": "portraitPrimary"
-            },
-            "fingerprints": [],
-            "additionalTrustedOrigins": [],
-            "retainedBundles": [],
-            "protocolHandlers": [],
-            "fileHandlers": [],
-            "launchHandlerClientMode": "",
-            "displayOverride": [],
-            "appVersion": "1"
+            "minSdkVersion": 21
           }
           EOF
+
           node -e '
             const fs = require("fs");
             const p = "twa-manifest.json";
@@ -103,7 +90,6 @@ jobs:
 
           yes | bubblewrap update --skipPwaValidation || true
           printf "%s\n%s\n" "$KEYSTORE_PASS" "$KEYSTORE_PASS" | bubblewrap build --skipPwaValidation
-
       - name: Upload APK/AAB
         uses: actions/upload-artifact@v4
         with:
