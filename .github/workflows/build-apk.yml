@@ -89,6 +89,12 @@ jobs:
           export ANDROID_HOME="$SDK_DIR"
           export ANDROID_SDK_ROOT="$SDK_DIR"
 
+          echo "HOME=$HOME"
+          echo "JAVA_HOME=$JAVA_HOME"
+          echo "SDK_DIR=$SDK_DIR"
+          ls -la "$SDK_DIR"
+          ls -la "$SDK_DIR/cmdline-tools" 2>&1 || true
+
           mkdir -p "$HOME/.bubblewrap"
           cat > "$HOME/.bubblewrap/config.json" <<EOF
           {
@@ -96,6 +102,8 @@ jobs:
             "androidSdkPath": "$SDK_DIR"
           }
           EOF
+          ls -la "$HOME/.bubblewrap" 2>&1 || true
+          cat "$HOME/.bubblewrap/config.json"
 
           printf 'n\n' | npx --yes @bubblewrap/cli build --jdkPath "$JAVA_HOME" --androidSdkPath "$SDK_DIR"
 
