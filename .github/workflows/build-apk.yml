@@ -88,13 +88,14 @@ jobs:
           SDK_DIR="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
           export ANDROID_HOME="$SDK_DIR"
           export ANDROID_SDK_ROOT="$SDK_DIR"
-          echo "Using SDK: $SDK_DIR"
-          ls -la "$SDK_DIR" "$SDK_DIR/platforms" "$SDK_DIR/build-tools" 2>/dev/null || true
 
           SDKMAN=$(find "$SDK_DIR/cmdline-tools" -maxdepth 3 -name sdkmanager -type f 2>/dev/null | head -n 1 || true)
           if [ -n "$SDKMAN" ]; then
-            yes | "$SDKMAN" --sdk_root="$SDK_DIR" "platform-tools" "platforms;android-34" "build-tools;34.0.0" || true
+            "$SDKMAN" --sdk_root="$SDK_DIR" "platform-tools" "platforms;android-34" "build-tools;34.0.0"
           fi
+
+          test -d "$SDK_DIR/platforms/android-34"
+          ls -la "$SDK_DIR/build-tools"
 
           mkdir -p "$HOME/.bubblewrap"
           cat > "$HOME/.bubblewrap/config.json" <<EOF
@@ -104,7 +105,7 @@ jobs:
           }
           EOF
 
-          npx --yes @bubblewrap/cli build --jdkPath "$JAVA_HOME" --androidSdkPath "$SDK_DIR" | tail -n 60
+          npx --yes @bubblewrap/cli build --jdkPath "$JAVA_HOME" --androidSdkPath "$SDK_DIR"
 
       - name: Upload Signed APK
         uses: actions/upload-artifact@v4
