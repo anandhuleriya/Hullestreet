@@ -106,11 +106,12 @@ jobs:
           set -euo pipefail
           SDKMAN="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
           set +o pipefail
-          (while true; do printf 'y\n'; done) | "$SDKMAN" --sdk_root="$ANDROID_HOME" --licenses
-          (while true; do printf 'y\n'; done) | "$SDKMAN" --sdk_root="$ANDROID_HOME" --install "platform-tools" "platforms;android-34" "build-tools;34.0.0"
+          (while true; do printf 'y\n'; done) | "$SDKMAN" --sdk_root="$ANDROID_HOME" "platform-tools" "platforms;android-34" "build-tools;34.0.0"
           RC=$?
           set -o pipefail
           test "$RC" -eq 0
+          test -d "$ANDROID_HOME/platforms/android-34"
+          test -d "$ANDROID_HOME/build-tools/34.0.0"
           mkdir -p "$HOME/.bubblewrap"
           cat > "$HOME/.bubblewrap/config.json" <<EOF
           {
