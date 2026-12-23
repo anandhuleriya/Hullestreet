@@ -7,7 +7,7 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
 
     steps:
       - name: Checkout
@@ -21,6 +21,8 @@ jobs:
 
       - name: Setup Android SDK
         uses: android-actions/setup-android@v3
+        with:
+          cmdline-tools-version: 'latest'
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -40,17 +42,17 @@ jobs:
           set -euo pipefail
 
           if [ -z "$KEYSTORE_B64" ]; then
-            echo "ERROR: Keystore Base64 secret missing"
+            echo "ERROR: HULLE_KEYSTORE_B64 missing"
             exit 1
           fi
 
           if [ -z "$KEYSTORE_PASS" ]; then
-            echo "ERROR: Keystore password missing"
+            echo "ERROR: HULLE_KEYSTORE_PASS missing"
             exit 1
           fi
 
           if [ -z "$KEY_ALIAS" ]; then
-            echo "ERROR: Key alias missing"
+            echo "ERROR: HULLE_KEY_ALIAS missing"
             exit 1
           fi
 
@@ -64,12 +66,23 @@ jobs:
 
           echo "Checking keystore..."
 
-          keytool -list \
+          keytool -list -v \
             -keystore twa-app/android.keystore \
-            -storepass "$KEYSTORE_PASS"
+            -storepass "$KEYSTORE_PASS" \
+            -alias "$KEY_ALIAS"
+
+          echo "Checking SHA256 fingerprint..."
+
+          keytool -list -v \
+            -keystore twa-app/android.keystore \
+            -storepass "$KEYSTORE_PASS" \
+            -alias "$KEY_ALIAS" | grep SHA256
 
           JDK_DIR="$(dirname "$(dirname "$(readlink -f "$(which java)")")")"
           SDK_DIR="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
+
+          echo "JDK_DIR=$JDK_DIR"
+          echo "SDK_DIR=$SDK_DIR"
 
           printf '{"jdkPath":"%s","androidSdkPath":"%s"}\n' \
             "$JDK_DIR" "$SDK_DIR" > "$HOME/.bubblewrap/config.json"
