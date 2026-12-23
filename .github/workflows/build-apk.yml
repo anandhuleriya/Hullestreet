@@ -1,3 +1,167 @@
+mkdir -p twa-app/gradle/wrapper twa-app/app/src/main .github/workflows
+
+cat <<'EOF' > twa-app/settings.gradle
+rootProject.name = 'hulle-twa'
+include ':app'
+EOF
+
+cat <<'EOF' > twa-app/build.gradle
+buildscript {
+    repositories {
+        google()
+        mavenCentral()
+    }
+    dependencies {
+        classpath 'com.android.tools.build:gradle:8.5.2'
+    }
+}
+
+allprojects {
+    repositories {
+        google()
+        mavenCentral()
+    }
+}
+
+tasks.register('clean', Delete) {
+    delete rootProject.buildDir
+}
+EOF
+
+cat <<'EOF' > twa-app/gradle/wrapper/gradle-wrapper.properties
+distributionBase=GRADLE_USER_HOME
+distributionPath=wrapper/dists
+distributionUrl=https\://services.gradle.org/distributions/gradle-8.7-bin.zip
+networkTimeout=10000
+validateDistributionUrl=true
+zipStoreBase=GRADLE_USER_HOME
+zipStorePath=wrapper/dists
+EOF
+
+cat <<'EOF' > twa-app/gradlew
+#!/usr/bin/env sh
+set -eu
+
+DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+JAR="$DIR/gradle/wrapper/gradle-wrapper.jar"
+JAVA_EXE="${JAVA_HOME:-}/bin/java"
+[ -x "$JAVA_EXE" ] || JAVA_EXE="java"
+
+if [ ! -f "$JAR" ]; then
+  mkdir -p "$DIR/gradle/wrapper"
+  curl -fsSL "https://raw.githubusercontent.com/gradle/gradle/v8.7.0/gradle/wrapper/gradle-wrapper.jar" -o "$JAR"
+fi
+
+exec "$JAVA_EXE" -Xmx2g -jar "$JAR" "$@"
+EOF
+chmod +x twa-app/gradlew
+
+cat <<'EOF' > twa-app/app/build.gradle
+plugins {
+    id 'com.android.application'
+}
+
+def keystoreFile = file(System.getenv('STORE_FILE') ?: 'android.keystore')
+def storePass = System.getenv('STORE_PASS') ?: ''
+def keyAlias = System.getenv('KEY_ALIAS') ?: ''
+def keyPass = System.getenv('KEY_PASS') ?: storePass
+
+android {
+    namespace 'dev.workers.anandhuleriya.falling_lake_bd16.twa'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'dev.workers.anandhuleriya.falling_lake_bd16.twa'
+        minSdk 21
+        targetSdk 34
+        versionCode 1
+        versionName '1.0.0'
+
+        resValue 'string', 'app_name', 'HULLE'
+        resValue 'string', 'launcher_name', 'HULLE'
+        resValue 'string', 'hostName', 'hullestreetapp.hullestreet.workers.dev'
+        resValue 'string', 'defaultUrl', 'https://hullestreetapp.hullestreet.workers.dev/'
+        resValue 'string', 'manifestUrl', 'https://hullestreetapp.hullestreet.workers.dev/manifest.json'
+    }
+
+    signingConfigs {
+        release {
+            if (keystoreFile.exists() && storePass && keyAlias) {
+                storeFile keystoreFile
+                storePassword storePass
+                keyAlias keyAlias
+                keyPassword keyPass
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.release
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation 'androidx.browser:browser:1.8.0'
+}
+EOF
+
+cat <<'EOF' > twa-app/app/src/main/AndroidManifest.xml
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-permission android:name="android.permission.INTERNET" />
+
+    <application
+        android:allowBackup="true"
+        android:label="@string/app_name"
+        android:supportsRtl="true"
+        android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
+
+        <activity
+            android:name="androidx.browser.customtabs.CustomTabsFallbackActivity"
+            android:exported="false" />
+
+        <activity
+            android:name="android.google.play.billing.twa.LauncherActivity"
+            android:exported="true"
+            android:label="@string/launcher_name">
+            <meta-data
+                android:name="android.support.customtabs.trusted.DEFAULT_URL"
+                android:value="@string/defaultUrl" />
+            <meta-data
+                android:name="android.support.customtabs.trusted.STATUS_BAR_COLOR"
+                android:resource="@android:color/black" />
+            <meta-data
+                android:name="android.support.customtabs.trusted.NAVIGATION_BAR_COLOR"
+                android:resource="@android:color/black" />
+
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data
+                    android:scheme="https"
+                    android:host="@string/hostName" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>
+EOF
+
+cat <<'EOF' > .github/workflows/build-apk.yml
 name: Build HULLE Android AAB
 
 on:
@@ -19,11 +183,6 @@ jobs:
           distribution: temurin
           java-version: 17
           java-package: jdk
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: 22
 
       - name: Setup Android SDK
         uses: android-actions/setup-android@v3
@@ -49,90 +208,25 @@ jobs:
           echo "FINAL_ALIAS=$FINAL_ALIAS" >> "$GITHUB_ENV"
           echo "Keystore OK (alias=${FINAL_ALIAS})"
 
-      - name: Prepare TWA Manifest
-        working-directory: twa-app
-        env:
-          FINAL_ALIAS: ${{ env.FINAL_ALIAS }}
-        run: |
-          set -euo pipefail
-          cat > prepare_manifest.py <<'PY'
-          import json, os
-          from pathlib import Path
-          p = Path("twa-manifest.json")
-          data = json.loads(p.read_text(encoding="utf-8")) if p.exists() else {
-              "name": "HULLE",
-              "launcherName": "HULLE",
-              "display": "standalone",
-              "themeColor": "#000000",
-              "navigationColor": "#000000",
-              "backgroundColor": "#000000",
-              "startUrl": "/",
-              "iconUrl": "https://hullestreetapp.hullestreet.workers.dev/icon-512.png",
-              "maskableIconUrl": "https://hullestreetapp.hullestreet.workers.dev/icon-512.png",
-              "appVersionName": "1.0.0",
-              "appVersionCode": 1
-          }
-          data["packageId"] = "dev.workers.anandhuleriya.falling_lake_bd16.twa"
-          data["host"] = "hullestreetapp.hullestreet.workers.dev"
-          data["webManifestUrl"] = "https://hullestreetapp.hullestreet.workers.dev/manifest.json"
-          data["appVersionName"] = "1.0.0"
-          data["signingKey"] = {
-              "path": "./android.keystore",
-              "alias": os.environ.get("FINAL_ALIAS") or "hulle"
-          }
-          p.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
-          PY
-          python3 prepare_manifest.py && rm -f prepare_manifest.py
-          echo "Manifest ready (alias=${FINAL_ALIAS})"
-
-      - name: Bypass SDK Check & Build TWA AAB
+      - name: Build Release AAB via Gradle
         working-directory: twa-app
         env:
           JAVA_HOME: ${{ env.JAVA_HOME }}
-          NPM_CONFIG_LOGLEVEL: error
-          BUBBLEWRAP_KEYSTORE_PASSWORD: ${{ secrets.HULLE_KEYSTORE_PASS }}
-          BUBBLEWRAP_KEY_PASSWORD: ${{ secrets.HULLE_KEYSTORE_PASS }}
+          STORE_FILE: android.keystore
+          STORE_PASS: ${{ secrets.HULLE_KEYSTORE_PASS }}
+          KEY_ALIAS: ${{ env.FINAL_ALIAS }}
+          KEY_PASS: ${{ secrets.HULLE_KEYSTORE_PASS }}
         run: |
           set -euo pipefail
-          REAL_SDK="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
-          BYPASS_SDK="${RUNNER_TEMP}/android-sdk-twabypass"
+          SDK_DIR="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
+          printf 'sdk.dir=%s\n' "$SDK_DIR" > local.properties
+          chmod +x ./gradlew
+          ./gradlew --no-daemon bundleRelease
 
-          rm -rf "$BYPASS_SDK"
-          mkdir -p "$BYPASS_SDK"
-
-          for dir in platform-tools platforms build-tools cmdline-tools licenses; do
-            if [ -e "$REAL_SDK/$dir" ]; then
-              ln -sfn "$REAL_SDK/$dir" "$BYPASS_SDK/$dir"
-            fi
-          done
-
-          if [ -d "$REAL_SDK/build-tools" ]; then
-            ln -sfn "$REAL_SDK/build-tools" "$BYPASS_SDK/build"
-          else
-            mkdir -p "$BYPASS_SDK/build"
-          fi
-
-          export ANDROID_HOME="$BYPASS_SDK"
-          export ANDROID_SDK_ROOT="$BYPASS_SDK"
-
-          mkdir -p "$HOME/.bubblewrap"
-          cat > "$HOME/.bubblewrap/config.json" <<EOF
-          {
-            "jdkPath": "$JAVA_HOME",
-            "androidSdkPath": "$BYPASS_SDK"
-          }
-          EOF
-
-          npx --yes @bubblewrap/cli --version || true
-          npx --yes @bubblewrap/cli update --skipPwaValidation || true
-          npx --yes @bubblewrap/cli build --skipPwaValidation
-          ls -lh app-release-bundle.aab app-release-signed.apk 2>/dev/null || true
-
-      - name: Upload Release AAB & APK
+      - name: Upload Release AAB
         uses: actions/upload-artifact@v4
         with:
           name: hulle-twa-release
-          path: |
-            twa-app/app-release-bundle.aab
-            twa-app/app-release-signed.apk
-          if-no-files-found: warn
+          path: twa-app/app/build/outputs/bundle/release/app-release.aab
+          if-no-files-found: error
+EOF
