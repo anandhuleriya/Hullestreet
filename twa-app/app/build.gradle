@@ -28,10 +28,10 @@ android {
     signingConfigs {
         release {
             if (keystoreFile.exists() && storePass && keyAlias) {
-                storeFile keystoreFile
-                storePassword storePass
-                keyAlias keyAlias
-                keyPassword keyPass
+                storeFile = keystoreFile
+                storePassword = storePass
+                keyAlias = keyAlias
+                keyPassword = keyPass
             }
         }
     }
