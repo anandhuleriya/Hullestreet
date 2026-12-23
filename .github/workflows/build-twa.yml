@@ -17,7 +17,7 @@ jobs:
         with:
           node-version: '22'
       - run: npm install -g @bubblewrap/cli
-      - name: Restore Keystore & SDK
+      - name: Restore Keystore & Build APK
         env:
           KEYSTORE_B64: ${{ secrets.HULLE_KEYSTORE_B64 }}
           KEYSTORE_PASS: ${{ secrets.HULLE_KEYSTORE_PASS }}
@@ -25,11 +25,16 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p twa-app "$HOME/.bubblewrap"
+
+          echo "B64 len: ${#KEYSTORE_B64}"
           printf '%s' "$KEYSTORE_B64" | tr -d '[:space:]' | base64 -d > twa-app/android.keystore
-          keytool -list -keystore twa-app/android.keystore -storepass "$KEYSTORE_PASS" -alias "${KEY_ALIAS:-hulle}" >/dev/null
+          ls -lh twa-app/android.keystore
+          keytool -list -keystore twa-app/android.keystore -storepass "$KEYSTORE_PASS" -alias "$KEY_ALIAS"
+
           JDK_DIR="$(dirname "$(dirname "$(readlink -f "$(which java)")")")"
           SDK_DIR="$HOME/android-sdk"
           mkdir -p "$SDK_DIR/cmdline-tools"
+
           if [ ! -x "$SDK_DIR/cmdline-tools/latest/bin/sdkmanager" ]; then
             curl -fsSL https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip -o /tmp/cmdtools.zip
             unzip -qo /tmp/cmdtools.zip -d /tmp/cmdtools_tmp
@@ -37,20 +42,15 @@ jobs:
             mv /tmp/cmdtools_tmp/cmdline-tools "$SDK_DIR/cmdline-tools/latest"
             rm -rf /tmp/cmdtools_tmp /tmp/cmdtools.zip
           fi
+
           export JAVA_HOME="$JDK_DIR" ANDROID_HOME="$SDK_DIR" ANDROID_SDK_ROOT="$SDK_DIR"
           export PATH="$SDK_DIR/cmdline-tools/latest/bin:$SDK_DIR/platform-tools:$PATH"
+
           yes | sdkmanager --sdk_root="$SDK_DIR" --licenses >/dev/null || true
           sdkmanager --sdk_root="$SDK_DIR" "platform-tools" "platforms;android-34" "build-tools;34.0.0"
+
           printf '{"jdkPath":"%s","androidSdkPath":"%s"}\n' "$JDK_DIR" "$SDK_DIR" > "$HOME/.bubblewrap/config.json"
-      - name: Build TWA
-        env:
-          KEYSTORE_PASS: ${{ secrets.HULLE_KEYSTORE_PASS }}
-          KEY_ALIAS: ${{ secrets.HULLE_KEY_ALIAS }}
-        run: |
-          set -euo pipefail
-          SDK_DIR="$HOME/android-sdk"
-          export ANDROID_HOME="$SDK_DIR" ANDROID_SDK_ROOT="$SDK_DIR"
-          export PATH="$SDK_DIR/cmdline-tools/latest/bin:$SDK_DIR/platform-tools:$PATH"
+
           cd twa-app
           node -e '
             const fs = require("fs");
@@ -66,7 +66,7 @@ jobs:
               startUrl: "/",
               iconUrl: "https://hullestreetapp.hullestreet.workers.dev/icon-512.png",
               maskableIconUrl: "https://hullestreetapp.hullestreet.workers.dev/icon-512.png",
-              signingKey: { path: "./android.keystore", alias: process.env.KEY_ALIAS || "hulle" },
+              signingKey: { path: "./android.keystore", alias: process.env.KEY_ALIAS },
               appVersionName: "1",
               appVersionCode: 1,
               webManifestUrl: "https://hullestreetapp.hullestreet.workers.dev/manifest.json",
@@ -74,7 +74,16 @@ jobs:
             };
             fs.writeFileSync("twa-manifest.json", JSON.stringify(manifest, null, 2));
           '
+
           if [ ! -f "build.gradle" ]; then
             bubblewrap init --manifest="https://hullestreetapp.hullestreet.workers.dev/manifest.json" --skipPwaValidation < /dev/null || true
           fi
+
           printf "%s\n%s\n" "$KEYSTORE_PASS" "$KEYSTORE_PASS" | bubblewrap build --skipPwaValidation
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hulle-android-build
+          path: |
+            twa-app/*.apk
+            twa-app/*.aab
+          if-no-files-found: error
