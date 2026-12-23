@@ -1,36 +1,3 @@
-name: Build HULLE Android APK
-
-on:
-  workflow_dispatch:
-
-jobs:
-  build:
-    runs-on: ubuntu-latest
-    timeout-minutes: 25
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Setup Java
-        uses: actions/setup-java@v5
-        with:
-          distribution: temurin
-          java-version: '17'
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-
-      - name: Install Bubblewrap CLI
-        run: npm install -g @bubblewrap/cli
-
-      - name: Restore Keystore & Build APK
-        env:
-          KEYSTORE_B64: ${{ secrets.HULLE_KEYSTORE_B64 }}
-          KEYSTORE_PASS: ${{ secrets.HULLE_KEYSTORE_PASS }}
-          KEY_ALIAS: ${{ secrets.HULLE_KEY_ALIAS }}
-        run: |
           set -e
           mkdir -p twa-app "$HOME/android-sdk"
           echo "$KEYSTORE_B64" | tr -d '[:space:]' | base64 -d > twa-app/android.keystore
@@ -49,33 +16,65 @@ jobs:
           EOF
 
           cd twa-app
-          if [ ! -f twa-manifest.json ]; then
-            bubblewrap init \
-              --manifest="https://hullestreetapp.hullestreet.workers.dev/manifest.json" \
-              --jdkPath="$JDK_DIR" \
-              --androidSdkPath="$HOME/android-sdk" < /dev/null
-          fi
+          cat > twa-manifest.json <<'EOF'
+          {
+            "packageId": "dev.workers.anandhuleriya.falling_lake_bd16.twa",
+            "host": "hullestreetapp.hullestreet.workers.dev",
+            "name": "HULLE",
+            "launcherName": "HULLE",
+            "display": "standalone",
+            "orientation": "portrait",
+            "themeColor": "#0F1115",
+            "themeColorDark": "#0F1115",
+            "navigationColor": "#0F1115",
+            "navigationColorDark": "#0F1115",
+            "navigationDividerColor": "#0F1115",
+            "navigationDividerColorDark": "#0F1115",
+            "backgroundColor": "#0F1115",
+            "enableNotifications": true,
+            "startUrl": "/",
+            "iconUrl": "https://hullestreetapp.hullestreet.workers.dev/icon-512.png",
+            "maskableIconUrl": "https://hullestreetapp.hullestreet.workers.dev/icon-512.png",
+            "splashScreenFadeOutDuration": 300,
+            "signingKey": {
+              "path": "./android.keystore",
+              "alias": "hulle"
+            },
+            "appVersionName": "1",
+            "appVersionCode": 1,
+            "shortcuts": [],
+            "generatorApp": "bubblewrap-cli",
+            "webManifestUrl": "https://hullestreetapp.hullestreet.workers.dev/manifest.json",
+            "fallbackType": "customtabs",
+            "features": {},
+            "alphaDependencies": {
+              "enabled": false
+            },
+            "enableSiteSettingsShortcut": true,
+            "isChromeOSOnly": false,
+            "isMetaQuest": false,
+            "minSdkVersion": 21,
+            "orientationPreferences": {
+              "rotationType": "portraitPrimary"
+            },
+            "fingerprints": [],
+            "additionalTrustedOrigins": [],
+            "retainedBundles": [],
+            "protocolHandlers": [],
+            "fileHandlers": [],
+            "launchHandlerClientMode": "",
+            "displayOverride": [],
+            "appVersion": "1"
+          }
+          EOF
 
           node -e '
             const fs = require("fs");
             const p = "twa-manifest.json";
             const m = JSON.parse(fs.readFileSync(p, "utf8"));
-            m.packageId = "dev.workers.anandhuleriya.falling_lake_bd16.twa";
-            m.signingKey = {
-              path: "./android.keystore",
-              alias: process.env.KEY_ALIAS || "hulle"
-            };
+            m.signingKey.alias = process.env.KEY_ALIAS || "hulle";
             fs.writeFileSync(p, JSON.stringify(m, null, 2));
           '
 
-          bubblewrap update --skipPwaValidation < /dev/null || true
+          yes | bubblewrap update --skipPwaValidation || true
           printf "%s\n%s\n" "$KEYSTORE_PASS" "$KEYSTORE_PASS" | bubblewrap build --skipPwaValidation
-
-      - name: Upload APK/AAB
-        uses: actions/upload-artifact@v4
-        with:
-          name: hulle-android-build
-          path: |
-            twa-app/*.apk
-            twa-app/*.aab
-          if-no-files-found: error
