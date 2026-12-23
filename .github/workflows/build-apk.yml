@@ -1,57 +1,53 @@
-plugins {
-    id 'com.android.application'
-}
+name: Build HULLE Android AAB
 
-def keystoreFile = file('android.keystore')
-def storePass = System.getenv('STORE_PASS') ?: ''
-def keyAlias = System.getenv('KEY_ALIAS') ?: ''
-def keyPass = System.getenv('KEY_PASS') ?: storePass
-def hasReleaseSigning = keystoreFile.exists() && storePass && keyAlias
+on:
+  workflow_dispatch:
 
-android {
-    namespace 'dev.workers.anandhuleriya.falling_lake_bd16.twa'
-    compileSdk 34
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: twa-app
 
-    defaultConfig {
-        applicationId 'dev.workers.anandhuleriya.falling_lake_bd16.twa'
-        minSdk 21
-        targetSdk 34
-        versionCode 1
-        versionName '1.0.0'
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4
 
-        resValue 'string', 'app_name', 'HULLE'
-        resValue 'string', 'launcher_name', 'HULLE'
-        resValue 'string', 'hostName', 'hullestreetapp.hullestreet.workers.dev'
-        resValue 'string', 'defaultUrl', 'https://hullestreetapp.hullestreet.workers.dev/'
-        resValue 'string', 'manifestUrl', 'https://hullestreetapp.hullestreet.workers.dev/manifest.json'
-    }
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
 
-    signingConfigs {
-        release {
-            if (hasReleaseSigning) {
-                storeFile = keystoreFile
-                storePassword = storePass
-                keyAlias = keyAlias
-                keyPassword = keyPass
-            }
-        }
-    }
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
 
-    buildTypes {
-        release {
-            minifyEnabled false
-            if (hasReleaseSigning) {
-                signingConfig signingConfigs.release
-            }
-        }
-    }
+      - name: Restore and verify keystore
+        env:
+          HULLE_KEYSTORE_B64: ${{ secrets.HULLE_KEYSTORE_B64 }}
+          HULLE_KEYSTORE_PASS: ${{ secrets.HULLE_KEYSTORE_PASS }}
+          HULLE_KEY_ALIAS: ${{ secrets.HULLE_KEY_ALIAS }}
+        run: |
+          test -n "$HULLE_KEYSTORE_B64"
+          test -n "$HULLE_KEYSTORE_PASS"
+          test -n "$HULLE_KEY_ALIAS"
+          echo "$HULLE_KEYSTORE_B64" | tr -d '[:space:]' | base64 -d > app/android.keystore
+          test -s app/android.keystore
+          echo "Keystore OK (alias=$HULLE_KEY_ALIAS)"
 
-    compileOptions {
-        sourceCompatibility JavaVersion.VERSION_17
-        targetCompatibility JavaVersion.VERSION_17
-    }
-}
+      - name: Build release AAB via Gradle
+        env:
+          STORE_FILE: app/android.keystore
+          STORE_PASS: ${{ secrets.HULLE_KEYSTORE_PASS }}
+          KEY_ALIAS: ${{ secrets.HULLE_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.HULLE_KEYSTORE_PASS }}
+        run: gradle --no-daemon :app:bundleRelease
 
-dependencies {
-    implementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.5.0'
-}
+      - name: Upload release AAB
+        uses: actions/upload-artifact@v4
+        with:
+          name: hulle-twa-release
+          path: twa-app/app/build/outputs/bundle/release/app-release.aab
