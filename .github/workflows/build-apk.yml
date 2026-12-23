@@ -56,9 +56,28 @@ jobs:
         run: |
           set -euo pipefail
           if [ ! -f twa-manifest.json ]; then
-            npx @bubblewrap/cli init \
-              --manifest="https://hullestreetapp.hullestreet.workers.dev/manifest.json" \
-              --packageId="dev.workers.anandhuleriya.falling_lake_bd16.twa" > /dev/null
+            cat > twa-manifest.json <<'EOF'
+{
+  "packageId": "dev.workers.anandhuleriya.falling_lake_bd16.twa",
+  "host": "hullestreetapp.hullestreet.workers.dev",
+  "name": "HULLE",
+  "launcherName": "HULLE",
+  "display": "standalone",
+  "themeColor": "#000000",
+  "navigationColor": "#000000",
+  "backgroundColor": "#000000",
+  "webManifestUrl": "https://hullestreetapp.hullestreet.workers.dev/manifest.json",
+  "startUrl": "/",
+  "iconUrl": "https://hullestreetapp.hullestreet.workers.dev/icon-512.png",
+  "maskableIconUrl": "https://hullestreetapp.hullestreet.workers.dev/icon-512.png",
+  "signingKey": {
+    "path": "./android.keystore",
+    "alias": "hulle"
+  },
+  "appVersionName": "1.0.0",
+  "appVersionCode": 1
+}
+EOF
           fi
           node -e '
             const fs = require("fs");
@@ -67,7 +86,10 @@ jobs:
             m.packageId = "dev.workers.anandhuleriya.falling_lake_bd16.twa";
             m.host = "hullestreetapp.hullestreet.workers.dev";
             m.webManifestUrl = "https://hullestreetapp.hullestreet.workers.dev/manifest.json";
-            m.signingKey = { path: "./android.keystore", alias: process.env.FINAL_ALIAS || "hulle" };
+            m.signingKey = {
+              path: "./android.keystore",
+              alias: process.env.FINAL_ALIAS || "hulle"
+            };
             fs.writeFileSync(p, JSON.stringify(m, null, 2));
           '
           echo "Manifest ready (alias=${FINAL_ALIAS})"
@@ -78,12 +100,13 @@ jobs:
           ANDROID_HOME: ${{ env.ANDROID_HOME }}
           ANDROID_SDK_ROOT: ${{ env.ANDROID_SDK_ROOT }}
           JAVA_HOME: ${{ env.JAVA_HOME }}
+          NPM_CONFIG_LOGLEVEL: error
           BUBBLEWRAP_KEYSTORE_PASSWORD: ${{ secrets.HULLE_KEYSTORE_PASS }}
           BUBBLEWRAP_KEY_PASSWORD: ${{ secrets.HULLE_KEYSTORE_PASS }}
         run: |
           set -euo pipefail
-          npx @bubblewrap/cli update --yes --jdkPath "$JAVA_HOME" --androidSdkPath "$ANDROID_HOME" | tail -n 25
-          npx @bubblewrap/cli build | tail -n 40
+          npx --yes @bubblewrap/cli update --yes --jdkPath "$JAVA_HOME" --androidSdkPath "$ANDROID_HOME" | tail -n 25
+          npx --yes @bubblewrap/cli build | tail -n 40
 
       - name: Upload Signed APK
         uses: actions/upload-artifact@v4
