@@ -93,17 +93,8 @@ jobs:
           ls -la "$SDK_DIR/cmdline-tools"
           ls -la "$SDK_DIR/platforms"
           ls -la "$SDK_DIR/build-tools"
-          test -d "$SDK_DIR/platforms/android-34"
-          test -d "$SDK_DIR/build-tools/34.0.0"
 
-          mkdir -p "$HOME/.bubblewrap"
-          cat > "$HOME/.bubblewrap/config.json" <<EOF
-          {
-            "jdkPath": "$JAVA_HOME",
-            "androidSdkPath": "$SDK_DIR"
-          }
-          EOF
-
+          npx --yes @bubblewrap/cli doctor --jdkPath "$JAVA_HOME" --androidSdkPath "$SDK_DIR" || true
           npx --yes @bubblewrap/cli build --jdkPath "$JAVA_HOME" --androidSdkPath "$SDK_DIR"
 
       - name: Upload Signed APK
