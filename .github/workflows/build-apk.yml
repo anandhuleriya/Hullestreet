@@ -42,8 +42,41 @@ jobs:
           HULLE_KEY_ALIAS: ${{ secrets.HULLE_KEY_ALIAS }}
         run: |
           set -euo pipefail
+          rm -rf twa-app/android.keystore
           mkdir -p twa-app
-          printf '%s' "$HULLE_KEYSTORE_B64" | tr -d '[:space:]' | base64 -d > twa-app/
+          printf '%s' "$HULLE_KEYSTORE_B64" | tr -d '[:space:]' | base64 -d > twa-app/android.keystore
+          test -s twa-app/android.keystore
+          DETECTED_ALIAS=$(keytool -list -keystore twa-app/android.keystore -storepass "$HULLE_KEYSTORE_PASS" | awk -F'[, ]+' '/PrivateKeyEntry/{print $1; exit}')
+          FINAL_ALIAS="${DETECTED_ALIAS:-$HULLE_KEY_ALIAS}"
+          echo "FINAL_ALIAS=$FINAL_ALIAS" >> "$GITHUB_ENV"
+          echo "Keystore OK (alias=${FINAL_ALIAS})"
+
+      - name: Prepare TWA Manifest
+        working-directory: twa-app
+        env:
+          FINAL_ALIAS: ${{ env.FINAL_ALIAS }}
+        run: |
+          set -euo pipefail
+          cat > prepare_manifest.py <<'PY'
+          import json, os
+          from pathlib import Path
+          p = Path("twa-manifest.json")
+          data = json.loads(p.read_text(encoding="utf-8")) if p.exists() else {
+              "name": "HULLE", "launcherName": "HULLE", "display": "standalone",
+              "themeColor": "#000000", "navigationColor": "#000000", "backgroundColor": "#000000",
+              "startUrl": "/", "iconUrl": "https://hullestreetapp.hullestreet.workers.dev/icon-512.png",
+              "maskableIconUrl": "https://hullestreetapp.hullestreet.workers.dev/icon-512.png",
+              "appVersionName": "1.0.0", "appVersionCode": 1
+          }
+          data["packageId"] = "dev.workers.anandhuleriya.falling_lake_bd16.twa"
+          data["host"] = "hullestreetapp.hullestreet.workers.dev"
+          data["webManifestUrl"] = "https://hullestreetapp.hullestreet.workers.dev/manifest.json"
+          data["signingKey"] = {"path": "./android.keystore", "alias": os.environ.get("FINAL_ALIAS") or "hulle"}
+          p.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+          PY
+          python3 prepare_manifest.py && rm -f prepare_manifest.py
+          echo "Manifest ready (alias=${FINAL_ALIAS})"
+
       - name: Build TWA APK
         working-directory: twa-app
         env:
