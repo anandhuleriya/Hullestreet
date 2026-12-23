@@ -2,7 +2,8 @@ plugins {
     id 'com.android.application'
 }
 
-def keystoreFile = file(System.getenv('STORE_FILE') ?: 'android.keystore')
+def storeFilePath = System.getenv('STORE_FILE') ?: 'app/android.keystore'
+def keystoreFile = rootProject.file(storeFilePath).exists() ? rootProject.file(storeFilePath) : file(storeFilePath)
 def storePass = System.getenv('STORE_PASS') ?: ''
 def keyAlias = System.getenv('KEY_ALIAS') ?: ''
 def keyPass = System.getenv('KEY_PASS') ?: storePass
