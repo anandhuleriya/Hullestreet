@@ -2,11 +2,6 @@ plugins {
     id 'com.android.application'
 }
 
-def keystoreFile = file('android.keystore')
-def storePass = System.getenv('STORE_PASS') ?: ''
-def keyAlias = System.getenv('KEY_ALIAS') ?: ''
-def keyPass = System.getenv('KEY_PASS') ?: storePass
-
 android {
     namespace 'dev.workers.anandhuleriya.falling_lake_bd16.twa'
     compileSdk 34
@@ -24,12 +19,13 @@ android {
         resValue 'string', 'defaultUrl', 'https://hullestreetapp.hullestreet.workers.dev/'
         resValue 'string', 'manifestUrl', 'https://hullestreetapp.hullestreet.workers.dev/manifest.json'
     }
+
     signingConfigs {
         release {
-            storeFile keystoreFile
-            storePassword storePass
-            keyAlias keyAlias
-            keyPassword keyPass
+            storeFile file('android.keystore')
+            storePassword System.getenv('STORE_PASS')
+            keyAlias System.getenv('KEY_ALIAS')
+            keyPassword System.getenv('KEY_PASS')
         }
     }
 
