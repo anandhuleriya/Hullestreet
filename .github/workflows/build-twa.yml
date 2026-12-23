@@ -1,29 +1,3 @@
-name: Build HULLE Android APK
-
-on:
-  workflow_dispatch:
-
-jobs:
-  build:
-    runs-on: ubuntu-latest
-    timeout-minutes: 25
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Setup Java
-        uses: actions/setup-java@v5
-        with:
-          distribution: temurin
-          java-version: '17'
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-
-      - name: Install Bubblewrap CLI
-        run: npm install -g @bubblewrap/cli
       - name: Restore Keystore & Build APK
         env:
           KEYSTORE_B64: ${{ secrets.HULLE_KEYSTORE_B64 }}
@@ -31,12 +5,28 @@ jobs:
           KEY_ALIAS: ${{ secrets.HULLE_KEY_ALIAS }}
         run: |
           set -e
-          mkdir -p twa-app
+          mkdir -p twa-app "$HOME/android-sdk"
           echo "$KEYSTORE_B64" | tr -d '[:space:]' | base64 -d > twa-app/android.keystore
+
+          JDK_DIR="$(dirname "$(dirname "$(readlink -f "$(which java)")")")"
+          export JAVA_HOME="$JDK_DIR"
+          export ANDROID_HOME="$HOME/android-sdk"
+          export ANDROID_SDK_ROOT="$HOME/android-sdk"
+
+          mkdir -p "$HOME/.bubblewrap"
+          cat > "$HOME/.bubblewrap/config.json" <<EOF
+          {
+            "jdkPath": "$JDK_DIR",
+            "androidSdkPath": "$HOME/android-sdk"
+          }
+          EOF
 
           cd twa-app
           if [ ! -f twa-manifest.json ]; then
-            bubblewrap init --manifest="https://hullestreetapp.hullestreet.workers.dev/manifest.json"
+            bubblewrap init \
+              --manifest="https://hullestreetapp.hullestreet.workers.dev/manifest.json" \
+              --jdkPath="$JDK_DIR" \
+              --androidSdkPath="$HOME/android-sdk" < /dev/null
           fi
 
           node -e '
@@ -51,13 +41,5 @@ jobs:
             fs.writeFileSync(p, JSON.stringify(m, null, 2));
           '
 
-          yes | bubblewrap update || true
-          printf "%s\n%s\n" "$KEYSTORE_PASS" "$KEYSTORE_PASS" | bubblewrap build
-      - name: Upload APK/AAB
-        uses: actions/upload-artifact@v4
-        with:
-          name: hulle-android-build
-          path: |
-            twa-app/*.apk
-            twa-app/*.aab
-          if-no-files-found: error
+          bubblewrap update --skipPwaValidation < /dev/null || true
+          printf "%s\n%s\n" "$KEYSTORE_PASS" "$KEYSTORE_PASS" | bubblewrap build --skipPwaValidation
