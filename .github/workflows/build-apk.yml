@@ -1,4 +1,4 @@
-name: Build HULLE Android APK
+name: Build HULLE Android AAB
 
 on:
   workflow_dispatch:
@@ -85,7 +85,7 @@ jobs:
           python3 prepare_manifest.py && rm -f prepare_manifest.py
           echo "Manifest ready (alias=${FINAL_ALIAS})"
 
-      - name: Build TWA AAB and APK
+      - name: Generate Project & Build TWA AAB
         working-directory: twa-app
         env:
           JAVA_HOME: ${{ env.JAVA_HOME }}
@@ -98,6 +98,11 @@ jobs:
           export ANDROID_HOME="$SDK_DIR"
           export ANDROID_SDK_ROOT="$SDK_DIR"
 
+          echo "Bubblewrap version:"
+          npx --yes @bubblewrap/cli --version || true
+          echo "SDK top-level contents:"
+          ls -la "$SDK_DIR" || true
+
           mkdir -p "$HOME/.bubblewrap"
           cat > "$HOME/.bubblewrap/config.json" <<EOF
           {
@@ -106,11 +111,12 @@ jobs:
           }
           EOF
 
-          npx --yes @bubblewrap/cli doctor --jdkPath "$JAVA_HOME" --androidSdkPath "$SDK_DIR" || true
+          npx --yes @bubblewrap/cli update --skipPwaValidation || true
+          ls -la
           npx --yes @bubblewrap/cli build --skipPwaValidation
           ls -lh app-release-bundle.aab app-release-signed.apk 2>/dev/null || true
 
-      - name: Upload AAB and APK
+      - name: Upload Release AAB & APK
         uses: actions/upload-artifact@v4
         with:
           name: hulle-twa-release
