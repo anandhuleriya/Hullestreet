@@ -1,10 +1,39 @@
+name: Build HULLE Android APK
+
+on:
+  workflow_dispatch:
+
 jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Java
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Install Bubblewrap CLI
+        run: npm install -g @bubblewrap/cli
       - name: Build APK/AAB & Generate SHA-256
+        env:
+          KEYSTORE_PASS: ${{ secrets.HULLE_KEYSTORE_PASS }}
         run: |
+          set -e
+          if [ -z "$KEYSTORE_PASS" ]; then
+            echo "ERROR: HULLE_KEYSTORE_PASS secret missing hai"
+            exit 1
+          fi
+
           mkdir -p twa-app && cd twa-app
           keytool -genkeypair -v \
             -keystore android.keystore \
@@ -16,13 +45,12 @@ jobs:
             -keypass "$KEYSTORE_PASS" \
             -dname "CN=HULLE, OU=Store, O=Hullestreet, L=Delhi, S=DL, C=IN" \
             -noprompt
-          echo "=== YOUR SHA-256 FINGERPRINT (ASSETLINKS MEIN DAALO) ==="
+
+          echo "=== YOUR SHA-256 FINGERPRINT ==="
           keytool -list -v \
             -keystore android.keystore \
             -alias android \
-            -storepass "$KEYSTORE_PASS" | grep "SHA256:"
+            -storepass "$KEYSTORE_PASS" | grep "SHA256:" || true
 
           yes | bubblewrap init --manifest="https://red-wood-73e5.hullestreet.workers.dev/manifest.json"
           bubblewrap build
-        env:
-          KEYSTORE_PASS: ${{ secrets.HULLE_KEYSTORE_PASS }}
