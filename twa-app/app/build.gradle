@@ -2,8 +2,7 @@ plugins {
     id 'com.android.application'
 }
 
-def storeFilePath = System.getenv('STORE_FILE') ?: 'android.keystore'
-def keystoreFile = file(storeFilePath).exists() ? file(storeFilePath) : rootProject.file(storeFilePath)
+def keystoreFile = file('android.keystore')
 def storePass = System.getenv('STORE_PASS') ?: ''
 def keyAlias = System.getenv('KEY_ALIAS') ?: ''
 def keyPass = System.getenv('KEY_PASS') ?: storePass
@@ -25,24 +24,19 @@ android {
         resValue 'string', 'defaultUrl', 'https://hullestreetapp.hullestreet.workers.dev/'
         resValue 'string', 'manifestUrl', 'https://hullestreetapp.hullestreet.workers.dev/manifest.json'
     }
-
     signingConfigs {
         release {
-            if (keystoreFile.exists() && storePass && keyAlias) {
-                storeFile = keystoreFile
-                storePassword = storePass
-                keyAlias = keyAlias
-                keyPassword = keyPass
-            }
+            storeFile keystoreFile
+            storePassword storePass
+            keyAlias keyAlias
+            keyPassword keyPass
         }
     }
 
     buildTypes {
         release {
             minifyEnabled false
-            if (keystoreFile.exists() && storePass && keyAlias) {
-                signingConfig signingConfigs.release
-            }
+            signingConfig signingConfigs.release
         }
     }
 
