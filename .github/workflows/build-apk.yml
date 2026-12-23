@@ -81,6 +81,7 @@ jobs:
         env:
           JAVA_HOME: ${{ env.JAVA_HOME }}
           NPM_CONFIG_LOGLEVEL: error
+          DEBUG: "*"
           BUBBLEWRAP_KEYSTORE_PASSWORD: ${{ secrets.HULLE_KEYSTORE_PASS }}
           BUBBLEWRAP_KEY_PASSWORD: ${{ secrets.HULLE_KEYSTORE_PASS }}
         run: |
@@ -97,7 +98,8 @@ jobs:
           }
           EOF
 
-          yes | npx --yes @bubblewrap/cli build --jdkPath "$JAVA_HOME" --androidSdkPath "$SDK_DIR"
+          npx --yes @bubblewrap/cli doctor --jdkPath "$JAVA_HOME" --androidSdkPath "$SDK_DIR" || true
+          npx --yes @bubblewrap/cli build --jdkPath "$JAVA_HOME" --androidSdkPath "$SDK_DIR"
 
       - name: Upload Signed APK
         uses: actions/upload-artifact@v4
