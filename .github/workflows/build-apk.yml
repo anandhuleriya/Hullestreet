@@ -27,6 +27,7 @@ jobs:
 
       - name: Install Bubblewrap CLI
         run: npm install -g @bubblewrap/cli
+
       - name: Restore & Verify Keystore
         env:
           KEYSTORE_B64: ${{ secrets.HULLE_KEYSTORE_B64 }}
@@ -36,8 +37,8 @@ jobs:
           set -euo pipefail
           mkdir -p twa-app "$HOME/.bubblewrap"
           printf '%s' "$KEYSTORE_B64" | tr -d '[:space:]' | base64 -d > twa-app/android.keystore
+          ls -lh twa-app/android.keystore
           keytool -list -v -keystore twa-app/android.keystore -storepass "$KEYSTORE_PASS" -alias "$KEY_ALIAS" | grep -E "Alias name|SHA256"
-
       - name: Setup Android SDK
         run: |
           set -euo pipefail
