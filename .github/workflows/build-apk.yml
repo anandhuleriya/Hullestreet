@@ -94,10 +94,11 @@ jobs:
           echo "SDK_DIR=$SDK_DIR"
           ls -la "$SDK_DIR"
           ls -la "$SDK_DIR/cmdline-tools" 2>&1 || true
+          ls -la "$SDK_DIR/cmdline-tools/latest" 2>&1 || true
           cat "$SDK_DIR/cmdline-tools/latest/source.properties" 2>&1 || true
           ls -la "$SDK_DIR/build-tools" 2>&1 || true
           ls -la "$SDK_DIR/platforms" 2>&1 || true
-          grep -nE '"(sdkInfo|androidSdkPath|jdkPath|buildToolsVersion|compileSdkVersion)"' twa-manifest.json 2>&1 || true
+          cat twa-manifest.json 2>&1 || true
 
           mkdir -p "$HOME/.bubblewrap"
           cat > "$HOME/.bubblewrap/config.json" <<EOF
