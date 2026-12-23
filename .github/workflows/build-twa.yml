@@ -1,3 +1,4 @@
+
 name: Build HULLE Android APK
 
 on:
@@ -7,6 +8,7 @@ jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -27,25 +29,53 @@ jobs:
 
       - name: Install Bubblewrap CLI
         run: npm install -g @bubblewrap/cli
-      - name: Restore Keystore & Build APK
+
+      - name: Restore Keystore and Build APK
         env:
           KEYSTORE_B64: ${{ secrets.HULLE_KEYSTORE_B64 }}
           KEYSTORE_PASS: ${{ secrets.HULLE_KEYSTORE_PASS }}
           KEY_ALIAS: ${{ secrets.HULLE_KEY_ALIAS }}
+
         run: |
-          set -e
+          set -euo pipefail
+
+          if [ -z "$KEYSTORE_B64" ]; then
+            echo "ERROR: Keystore Base64 secret missing"
+            exit 1
+          fi
+
+          if [ -z "$KEYSTORE_PASS" ]; then
+            echo "ERROR: Keystore password missing"
+            exit 1
+          fi
+
+          if [ -z "$KEY_ALIAS" ]; then
+            echo "ERROR: Key alias missing"
+            exit 1
+          fi
+
           mkdir -p twa-app "$HOME/.bubblewrap"
-          printf '%s' "$KEYSTORE_B64" | tr -d '[:space:]' | base64 -d > twa-app/android.keystore
+
+          printf '%s' "$KEYSTORE_B64" \
+            | tr -d '[:space:]' \
+            | base64 -d > twa-app/android.keystore
+
+          test -s twa-app/android.keystore
+
+          echo "Checking keystore..."
+
+          keytool -list \
+            -keystore twa-app/android.keystore \
+            -storepass "$KEYSTORE_PASS"
 
           JDK_DIR="$(dirname "$(dirname "$(readlink -f "$(which java)")")")"
           SDK_DIR="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
-          echo "JDK_DIR=$JDK_DIR"
-          echo "SDK_DIR=$SDK_DIR"
-          ls -la "$SDK_DIR"
 
-          printf '{"jdkPath":"%s","androidSdkPath":"%s"}\n' "$JDK_DIR" "$SDK_DIR" > "$HOME/.bubblewrap/config.json"
+          printf '{"jdkPath":"%s","androidSdkPath":"%s"}\n' \
+            "$JDK_DIR" "$SDK_DIR" > "$HOME/.bubblewrap/config.json"
 
           cd twa-app
+
           cat > twa-manifest.json <<'EOF'
           {
             "packageId": "dev.workers.anandhuleriya.falling_lake_bd16.twa",
@@ -74,13 +104,14 @@ jobs:
             const fs = require("fs");
             const p = "twa-manifest.json";
             const m = JSON.parse(fs.readFileSync(p, "utf8"));
-            m.signingKey.alias = process.env.KEY_ALIAS || "hulle";
+            m.signingKey.alias = process.env.KEY_ALIAS;
             fs.writeFileSync(p, JSON.stringify(m, null, 2));
           '
 
-          printf "%s\n%s\n" "$KEYSTORE_PASS" "$KEYSTORE_PASS" | bubblewrap build --skipPwaValidation
+          printf "%s\n%s\n" "$KEYSTORE_PASS" "$KEYSTORE_PASS" \
+            | bubblewrap build --skipPwaValidation
 
-      - name: Upload APK/AAB
+      - name: Upload APK and AAB
         uses: actions/upload-artifact@v4
         with:
           name: hulle-android-build
