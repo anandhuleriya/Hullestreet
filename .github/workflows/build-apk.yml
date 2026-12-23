@@ -34,6 +34,7 @@ jobs:
           printf "24333f8a63b6825ea9c5514f83c2829b004d1fee\n" > "$ANDROID_HOME/licenses/android-sdk-license"
           echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
           echo "ANDROID_SDK_ROOT=$ANDROID_HOME" >> "$GITHUB_ENV"
+
       - name: Restore & Verify Keystore
         env:
           HULLE_KEYSTORE_B64: ${{ secrets.HULLE_KEYSTORE_B64 }}
@@ -47,46 +48,47 @@ jobs:
           FINAL_ALIAS="${DETECTED_ALIAS:-$HULLE_KEY_ALIAS}"
           echo "FINAL_ALIAS=$FINAL_ALIAS" >> "$GITHUB_ENV"
           echo "Keystore OK (alias=${FINAL_ALIAS})"
-
       - name: Prepare TWA Manifest
         working-directory: twa-app
         env:
           FINAL_ALIAS: ${{ env.FINAL_ALIAS }}
         run: |
           set -euo pipefail
-          python3 - <<'PY'
-import json, os
-from pathlib import Path
+          cat > prepare_manifest.py <<'PY'
+          import json, os
+          from pathlib import Path
 
-p = Path("twa-manifest.json")
-if p.exists():
-    data = json.loads(p.read_text(encoding="utf-8"))
-else:
-    data = {
-        "name": "HULLE",
-        "launcherName": "HULLE",
-        "display": "standalone",
-        "themeColor": "#000000",
-        "navigationColor": "#000000",
-        "backgroundColor": "#000000",
-        "startUrl": "/",
-        "iconUrl": "https://hullestreetapp.hullestreet.workers.dev/icon-512.png",
-        "maskableIconUrl": "https://hullestreetapp.hullestreet.workers.dev/icon-512.png",
-        "appVersionName": "1.0.0",
-        "appVersionCode": 1
-    }
+          p = Path("twa-manifest.json")
+          if p.exists():
+              data = json.loads(p.read_text(encoding="utf-8"))
+          else:
+              data = {
+                  "name": "HULLE",
+                  "launcherName": "HULLE",
+                  "display": "standalone",
+                  "themeColor": "#000000",
+                  "navigationColor": "#000000",
+                  "backgroundColor": "#000000",
+                  "startUrl": "/",
+                  "iconUrl": "https://hullestreetapp.hullestreet.workers.dev/icon-512.png",
+                  "maskableIconUrl": "https://hullestreetapp.hullestreet.workers.dev/icon-512.png",
+                  "appVersionName": "1.0.0",
+                  "appVersionCode": 1,
+              }
 
-data["packageId"] = "dev.workers.anandhuleriya.falling_lake_bd16.twa"
-data["host"] = "hullestreetapp.hullestreet.workers.dev"
-data["webManifestUrl"] = "https://hullestreetapp.hullestreet.workers.dev/manifest.json"
-data["signingKey"] = {
-    "path": "./android.keystore",
-    "alias": os.environ.get("FINAL_ALIAS") or "hulle"
-}
-
-p.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
-PY
+          data["packageId"] = "dev.workers.anandhuleriya.falling_lake_bd16.twa"
+          data["host"] = "hullestreetapp.hullestreet.workers.dev"
+          data["webManifestUrl"] = "https://hullestreetapp.hullestreet.workers.dev/manifest.json"
+          data["signingKey"] = {
+              "path": "./android.keystore",
+              "alias": os.environ.get("FINAL_ALIAS") or "hulle",
+          }
+          p.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+          PY
+          python3 prepare_manifest.py
+          rm -f prepare_manifest.py
           echo "Manifest ready (alias=${FINAL_ALIAS})"
+
       - name: Build TWA APK
         working-directory: twa-app
         env:
