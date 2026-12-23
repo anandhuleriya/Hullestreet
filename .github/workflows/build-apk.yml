@@ -104,6 +104,7 @@ jobs:
           BUBBLEWRAP_KEY_PASSWORD: ${{ secrets.HULLE_KEYSTORE_PASS }}
         run: |
           set -euo pipefail
+          ls -la "$ANDROID_HOME" "$ANDROID_HOME/platforms" "$ANDROID_HOME/build-tools" "$ANDROID_HOME/platform-tools"
           mkdir -p "$HOME/.bubblewrap"
           cat > "$HOME/.bubblewrap/config.json" <<EOF
           {
@@ -111,7 +112,7 @@ jobs:
             "androidSdkPath": "$ANDROID_HOME"
           }
           EOF
-          npx --yes @bubblewrap/cli build | tail -n 50
+          npx --yes @bubblewrap/cli build --jdkPath "$JAVA_HOME" --androidSdkPath "$ANDROID_HOME" | tail -n 50
 
       - name: Upload Signed APK
         uses: actions/upload-artifact@v4
