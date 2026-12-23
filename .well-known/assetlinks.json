@@ -1,4 +1,3 @@
-
 [
   {
     "relation": [
@@ -8,7 +7,7 @@
       "namespace": "android_app",
       "package_name": "dev.workers.anandhuleriya.falling_lake_bd16.twa",
       "sha256_cert_fingerprints": [
-    80:B0:CE:F8:47:76:AF:C9:CB:4A:FF:0D:84:3D:34:BC:F5:6D:C9:B8:DD:D8:44:0C:CC:60:87:01:6C:64:24:3A
+        "80:B0:CE:F8:47:76:AF:C9:CB:4A:FF:0D:84:3D:34:BC:F5:6D:C9:B8:DD:D8:44:0C:CC:60:87:01:6C:64:24:3A"
       ]
     }
   }
