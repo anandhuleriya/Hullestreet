@@ -2,11 +2,11 @@ plugins {
     id 'com.android.application'
 }
 
-def keystoreFile = file('android.keystore')
+def storeFilePath = System.getenv('STORE_FILE') ?: 'android.keystore'
+def keystoreFile = file(storeFilePath).exists() ? file(storeFilePath) : rootProject.file(storeFilePath)
 def storePass = System.getenv('STORE_PASS') ?: ''
 def keyAlias = System.getenv('KEY_ALIAS') ?: ''
 def keyPass = System.getenv('KEY_PASS') ?: storePass
-def hasReleaseSigning = keystoreFile.exists() && storePass && keyAlias
 
 android {
     namespace 'dev.workers.anandhuleriya.falling_lake_bd16.twa'
@@ -28,7 +28,7 @@ android {
 
     signingConfigs {
         release {
-            if (hasReleaseSigning) {
+            if (keystoreFile.exists() && storePass && keyAlias) {
                 storeFile = keystoreFile
                 storePassword = storePass
                 keyAlias = keyAlias
@@ -40,7 +40,7 @@ android {
     buildTypes {
         release {
             minifyEnabled false
-            if (hasReleaseSigning) {
+            if (keystoreFile.exists() && storePass && keyAlias) {
                 signingConfig signingConfigs.release
             }
         }
