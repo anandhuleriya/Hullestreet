@@ -85,7 +85,7 @@ jobs:
           python3 prepare_manifest.py && rm -f prepare_manifest.py
           echo "Manifest ready (alias=${FINAL_ALIAS})"
 
-      - name: Generate Project & Build TWA AAB
+      - name: Bypass SDK Check & Build TWA AAB
         working-directory: twa-app
         env:
           JAVA_HOME: ${{ env.JAVA_HOME }}
@@ -94,25 +94,37 @@ jobs:
           BUBBLEWRAP_KEY_PASSWORD: ${{ secrets.HULLE_KEYSTORE_PASS }}
         run: |
           set -euo pipefail
-          SDK_DIR="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
-          export ANDROID_HOME="$SDK_DIR"
-          export ANDROID_SDK_ROOT="$SDK_DIR"
+          REAL_SDK="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
+          BYPASS_SDK="${RUNNER_TEMP}/android-sdk-twabypass"
 
-          echo "Bubblewrap version:"
-          npx --yes @bubblewrap/cli --version || true
-          echo "SDK top-level contents:"
-          ls -la "$SDK_DIR" || true
+          rm -rf "$BYPASS_SDK"
+          mkdir -p "$BYPASS_SDK"
+
+          for dir in platform-tools platforms build-tools cmdline-tools licenses; do
+            if [ -e "$REAL_SDK/$dir" ]; then
+              ln -sfn "$REAL_SDK/$dir" "$BYPASS_SDK/$dir"
+            fi
+          done
+
+          if [ -d "$REAL_SDK/build-tools" ]; then
+            ln -sfn "$REAL_SDK/build-tools" "$BYPASS_SDK/build"
+          else
+            mkdir -p "$BYPASS_SDK/build"
+          fi
+
+          export ANDROID_HOME="$BYPASS_SDK"
+          export ANDROID_SDK_ROOT="$BYPASS_SDK"
 
           mkdir -p "$HOME/.bubblewrap"
           cat > "$HOME/.bubblewrap/config.json" <<EOF
           {
             "jdkPath": "$JAVA_HOME",
-            "androidSdkPath": "$SDK_DIR"
+            "androidSdkPath": "$BYPASS_SDK"
           }
           EOF
 
+          npx --yes @bubblewrap/cli --version || true
           npx --yes @bubblewrap/cli update --skipPwaValidation || true
-          ls -la
           npx --yes @bubblewrap/cli build --skipPwaValidation
           ls -lh app-release-bundle.aab app-release-signed.apk 2>/dev/null || true
 
