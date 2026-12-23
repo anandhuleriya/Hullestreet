@@ -1,4 +1,3 @@
-
 name: Build HULLE Android APK
 
 on:
@@ -10,8 +9,6 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
-
     steps:
       - name: Checkout repo
         uses: actions/checkout@v4
@@ -34,100 +31,23 @@ jobs:
           cmdline-tools-version: 12266719
           accept-android-sdk-licenses: true
           log-accepted-android-sdk-licenses: true
-          packages: platform-tools platforms;android-34 build-tools;34.0.0 build-tools;36.1.0
-
-      - name: Fix Android SDK for Bubblewrap
-        shell: bash
-        run: |
-          set -euo pipefail
-
-          SDK_DIR="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
-
-          export ANDROID_HOME="$SDK_DIR"
-          export ANDROID_SDK_ROOT="$SDK_DIR"
-
-          echo "Android SDK: $SDK_DIR"
-
-          # Find installed command line tools
-          SDKMANAGER=$(find "$SDK_DIR/cmdline-tools" \
-            -type f -name sdkmanager | head -n 1)
-
-          if [ -z "$SDKMANAGER" ]; then
-            echo "ERROR: sdkmanager not found"
-            exit 1
-          fi
-
-          CMDLINE_BIN="$(dirname "$SDKMANAGER")"
-
-          echo "SDK Manager: $SDKMANAGER"
-
-          # Bubblewrap expects tools/ or bin/ inside SDK root.
-          # Create bin symlink for modern Android SDK layout.
-          if [ ! -e "$SDK_DIR/bin" ]; then
-            ln -s "$CMDLINE_BIN" "$SDK_DIR/bin"
-          fi
-
-          # Verify SDK structure
-          test -d "$SDK_DIR/bin"
-          test -x "$SDK_DIR/bin/sdkmanager"
-          test -d "$SDK_DIR/platform-tools"
-          test -d "$SDK_DIR/platforms"
-          test -d "$SDK_DIR/build-tools"
-
-          echo "Accepting all Android SDK licenses..."
-
-          yes | "$SDKMANAGER" --licenses \
-            --sdk_root="$SDK_DIR" || true
-
-          # Verify licenses are accepted
-          "$SDKMANAGER" --licenses \
-            --sdk_root="$SDK_DIR" < /dev/null
-
-          # Install required packages
-          "$SDKMANAGER" --install \
-            "platform-tools" \
-            "platforms;android-34" \
-            "build-tools;34.0.0" \
-            "build-tools;36.1.0" \
-            --sdk_root="$SDK_DIR"
-
-          echo "Android SDK ready for Bubblewrap"
+          packages: platform-tools platforms;android-34 build-tools;34.0.0
 
       - name: Restore & Verify Keystore
-        shell: bash
         env:
           HULLE_KEYSTORE_B64: ${{ secrets.HULLE_KEYSTORE_B64 }}
           HULLE_KEYSTORE_PASS: ${{ secrets.HULLE_KEYSTORE_PASS }}
           HULLE_KEY_ALIAS: ${{ secrets.HULLE_KEY_ALIAS }}
         run: |
           set -euo pipefail
-
-          rm -f twa-app/android.keystore
+          rm -rf twa-app/android.keystore
           mkdir -p twa-app
-
-          printf '%s' "$HULLE_KEYSTORE_B64" \
-            | tr -d '[:space:]' \
-            | base64 -d > twa-app/android.keystore
-
+          printf '%s' "$HULLE_KEYSTORE_B64" | tr -d '[:space:]' | base64 -d > twa-app/android.keystore
           test -s twa-app/android.keystore
-
-          DETECTED_ALIAS=$(
-            keytool -list \
-              -keystore twa-app/android.keystore \
-              -storepass "$HULLE_KEYSTORE_PASS" \
-              | awk -F'[, ]+' '/PrivateKeyEntry/{print $1; exit}'
-          )
-
+          DETECTED_ALIAS=$(keytool -list -keystore twa-app/android.keystore -storepass "$HULLE_KEYSTORE_PASS" | awk -F'[, ]+' '/PrivateKeyEntry/{print $1; exit}')
           FINAL_ALIAS="${DETECTED_ALIAS:-$HULLE_KEY_ALIAS}"
-
-          if [ -z "$FINAL_ALIAS" ]; then
-            echo "ERROR: Keystore alias not found"
-            exit 1
-          fi
-
           echo "FINAL_ALIAS=$FINAL_ALIAS" >> "$GITHUB_ENV"
-
-          echo "Keystore verified successfully"
+          echo "Keystore OK (alias=${FINAL_ALIAS})"
 
       - name: Prepare TWA Manifest
         working-directory: twa-app
@@ -135,80 +55,49 @@ jobs:
           FINAL_ALIAS: ${{ env.FINAL_ALIAS }}
         run: |
           set -euo pipefail
-
           cat > prepare_manifest.py <<'PY'
           import json, os
           from pathlib import Path
-
           p = Path("twa-manifest.json")
-
           data = json.loads(p.read_text(encoding="utf-8")) if p.exists() else {
-              "name": "HULLE",
-              "launcherName": "HULLE",
-              "display": "standalone",
-              "themeColor": "#000000",
-              "navigationColor": "#000000",
-              "backgroundColor": "#000000",
-              "startUrl": "/",
-              "iconUrl": "https://hullestreetapp.hullestreet.workers.dev/icon-512.png",
+              "name": "HULLE", "launcherName": "HULLE", "display": "standalone",
+              "themeColor": "#000000", "navigationColor": "#000000", "backgroundColor": "#000000",
+              "startUrl": "/", "iconUrl": "https://hullestreetapp.hullestreet.workers.dev/icon-512.png",
               "maskableIconUrl": "https://hullestreetapp.hullestreet.workers.dev/icon-512.png",
-              "appVersionName": "1.0.0",
-              "appVersionCode": 1
+              "appVersionName": "1.0.0", "appVersionCode": 1
           }
-
           data["packageId"] = "dev.workers.anandhuleriya.falling_lake_bd16.twa"
           data["host"] = "hullestreetapp.hullestreet.workers.dev"
           data["webManifestUrl"] = "https://hullestreetapp.hullestreet.workers.dev/manifest.json"
           data["appVersionName"] = "1.0.0"
-
-          data["signingKey"] = {
-              "path": "./android.keystore",
-              "alias": os.environ["FINAL_ALIAS"]
-          }
-
-          p.write_text(
-              json.dumps(data, indent=2) + "\n",
-              encoding="utf-8"
-          )
+          data["signingKey"] = {"path": "./android.keystore", "alias": os.environ.get("FINAL_ALIAS") or "hulle"}
+          p.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
           PY
-
-          python3 prepare_manifest.py
-          rm -f prepare_manifest.py
-
-          echo "TWA manifest prepared"
+          python3 prepare_manifest.py && rm -f prepare_manifest.py
+          echo "Manifest ready (alias=${FINAL_ALIAS})"
 
       - name: Build TWA APK
         working-directory: twa-app
         env:
           JAVA_HOME: ${{ env.JAVA_HOME }}
-          ANDROID_HOME: /usr/local/lib/android/sdk
-          ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
           NPM_CONFIG_LOGLEVEL: error
           BUBBLEWRAP_KEYSTORE_PASSWORD: ${{ secrets.HULLE_KEYSTORE_PASS }}
           BUBBLEWRAP_KEY_PASSWORD: ${{ secrets.HULLE_KEYSTORE_PASS }}
         run: |
           set -euo pipefail
+          SDK_DIR="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
+          export ANDROID_HOME="$SDK_DIR"
+          export ANDROID_SDK_ROOT="$SDK_DIR"
 
           mkdir -p "$HOME/.bubblewrap"
-
           cat > "$HOME/.bubblewrap/config.json" <<EOF
           {
             "jdkPath": "$JAVA_HOME",
-            "androidSdkPath": "$ANDROID_HOME"
+            "androidSdkPath": "$SDK_DIR"
           }
           EOF
 
-          echo "Checking Bubblewrap configuration..."
-
-          cat "$HOME/.bubblewrap/config.json"
-
-          npx --yes @bubblewrap/cli doctor
-
-          echo "Starting HULLE APK build..."
-
-          npx --yes @bubblewrap/cli build
-
-          echo "APK build completed"
+          yes | npx --yes @bubblewrap/cli build --jdkPath "$JAVA_HOME" --androidSdkPath "$SDK_DIR"
 
       - name: Upload Signed APK
         uses: actions/upload-artifact@v4
