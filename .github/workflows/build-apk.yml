@@ -14,6 +14,8 @@ jobs:
           distribution: temurin
           java-version: '21'
 
+      - uses: gradle/actions/setup-gradle@v4
+
       - name: Decode keystore
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
@@ -36,12 +38,10 @@ jobs:
             GRADLE_DIR="."
           else
             echo "gradlew nahi mila"
-            ls -la twa-app android 2>/dev/null || true
             exit 1
           fi
           cd "$GRADLE_DIR"
-          chmod +x gradlew
-          ./gradlew bundleRelease \
+          gradle bundleRelease --no-daemon \
             -Pandroid.injected.signing.store.file="$(pwd)/release.keystore" \
             -Pandroid.injected.signing.store.password="$KS_PASS" \
             -Pandroid.injected.signing.key.alias="$KEY_ALIAS" \
