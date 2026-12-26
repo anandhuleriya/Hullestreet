@@ -16,18 +16,20 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
-      - name: Decode keystore
+      - name: Decode & verify keystore
         env:
-          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          HULLE_KEYSTORE_B64: ${{ secrets.HULLE_KEYSTORE_B64 }}
+          HULLE_KEYSTORE_PASS: ${{ secrets.HULLE_KEYSTORE_PASS }}
         run: |
           mkdir -p twa-app
-          echo "$KEYSTORE_BASE64" | base64 -d > twa-app/release.keystore
+          printf '%s' "$HULLE_KEYSTORE_B64" | tr -d '[:space:]' | base64 -d > twa-app/release.keystore
+          ls -lh twa-app/release.keystore
+          keytool -list -keystore twa-app/release.keystore -storepass "$HULLE_KEYSTORE_PASS"
 
       - name: Build release AAB
         env:
-          KS_PASS: ${{ secrets.KEYSTORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
-          KEY_PASS: ${{ secrets.KEY_PASSWORD }}
+          HULLE_KEYSTORE_PASS: ${{ secrets.HULLE_KEYSTORE_PASS }}
+          HULLE_KEY_ALIAS: ${{ secrets.HULLE_KEY_ALIAS }}
         run: |
           GRADLE_DIR=""
           if [ -f "twa-app/gradlew" ]; then
@@ -41,11 +43,17 @@ jobs:
             exit 1
           fi
           cd "$GRADLE_DIR"
-          gradle bundleRelease --no-daemon \
+          if [ -f "gradle/wrapper/gradle-wrapper.properties" ]; then
+            GRADLE_VER=$(sed -n 's/.*gradle-\([0-9.]*\)-.*/\1/p' gradle/wrapper/gradle-wrapper.properties | head -n 1)
+            if [ -n "$GRADLE_VER" ]; then
+              gradle wrapper --gradle-version "$GRADLE_VER" --no-daemon || true
+            fi
+          fi
+          ./gradlew bundleRelease \
             -Pandroid.injected.signing.store.file="$(pwd)/release.keystore" \
-            -Pandroid.injected.signing.store.password="$KS_PASS" \
-            -Pandroid.injected.signing.key.alias="$KEY_ALIAS" \
-            -Pandroid.injected.signing.key.password="$KEY_PASS"
+            -Pandroid.injected.signing.store.password="$HULLE_KEYSTORE_PASS" \
+            -Pandroid.injected.signing.key.alias="$HULLE_KEY_ALIAS" \
+            -Pandroid.injected.signing.key.password="$HULLE_KEYSTORE_PASS"
 
       - name: Upload AAB artifact
         uses: actions/upload-artifact@v4
