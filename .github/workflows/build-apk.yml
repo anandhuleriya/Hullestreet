@@ -18,8 +18,8 @@ jobs:
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
         run: |
-          mkdir -p android/app
-          echo "$KEYSTORE_BASE64" | base64 -d > android/release.keystore
+          mkdir -p twa-app
+          echo "$KEYSTORE_BASE64" | base64 -d > twa-app/release.keystore
 
       - name: Build release AAB
         env:
@@ -27,12 +27,16 @@ jobs:
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASS: ${{ secrets.KEY_PASSWORD }}
         run: |
-          GRADLE_DIR="."
-          if [ -f "android/gradlew" ]; then
+          GRADLE_DIR=""
+          if [ -f "twa-app/gradlew" ]; then
+            GRADLE_DIR="twa-app"
+          elif [ -f "android/gradlew" ]; then
             GRADLE_DIR="android"
-          elif [ ! -f "gradlew" ]; then
-            echo "gradlew nahi mila. Repo files:"
-            ls -la
+          elif [ -f "gradlew" ]; then
+            GRADLE_DIR="."
+          else
+            echo "gradlew nahi mila"
+            ls -la twa-app android 2>/dev/null || true
             exit 1
           fi
           cd "$GRADLE_DIR"
